@@ -1,0 +1,61 @@
+#pragma once
+
+#include "config.h"
+#include "keycodes.h"
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+
+#ifndef KEYMAP_LAYERS
+#define KEYMAP_LAYERS 4
+#endif
+#ifndef KEYMAP_SIZE
+#define KEYMAP_SIZE 128
+#endif
+#ifndef KEYMAP_STORAGE
+#define KEYMAP_STORAGE
+#endif
+#ifndef storage_read
+#define storage_read(X) (*(X))
+#endif
+
+struct layer {
+    char *const name;
+    struct binding bindings[KEYMAP_SIZE];
+};
+
+extern const struct layer keymap[KEYMAP_LAYERS] KEYMAP_STORAGE;
+
+static inline const char *
+keymap_layer_name(uint8_t layer)
+{
+    if (layer >= KEYMAP_LAYERS)
+        return "";
+    return (const char *)storage_read(&keymap[layer].name);
+}
+
+/* Convenience macros for declaring keymaps */
+#ifndef KEYMAP_BINDING_MACROS
+#define KEYMAP_BINDING_MACROS
+#define K(code)    BIND_KEYCODE(code)
+#define M(mod)     BIND_MOD(mod)
+#define A(fn, arg) BIND_ACTION(fn, arg)
+#define N          BIND_NONE
+#endif
+
+/* Number of layers compiled in. */
+static inline size_t
+keymap_layer_count(void)
+{
+    return KEYMAP_LAYERS;
+}
+
+/* Lookup binding at LAYER and flattened index KIDX (col,row). */
+static inline const struct binding *
+keymap_lookup(uint8_t layer, uint8_t kidx)
+{
+    if (layer >= KEYMAP_LAYERS || kidx >= KEYMAP_SIZE)
+        return NULL;
+    return &keymap[layer].bindings[kidx];
+}
