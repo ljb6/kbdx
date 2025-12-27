@@ -13,6 +13,8 @@ SRCS.test=		${wildcard *_test.c}
 BINS.test=		${SRCS.test:S/.c//}
 BINS.test=		${SRCS.test:.c=}
 
+DEPS.matrix=		rbuf.o kevent.o debouncer.o
+
 all: ${BINS.test}
 	echo ${BINS.test}
 
