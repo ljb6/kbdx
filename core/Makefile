@@ -4,6 +4,7 @@
 CC=			cc
 CFLAGS=			-std=c99 -Wall -Wextra -pedantic
 CFLAGS+=		-I.
+CFLAGS+=		-DLOG_LEVEL=DEBUG
 CFLAGS.objs=		-MMD -MP
 CFLAGS.cov=		${CFLAGS} --coverage
 LDFLAGS.cov=		${LDFLAGS} --coverage
@@ -14,6 +15,7 @@ BINS.test=		${SRCS.test:S/.c//}
 BINS.test=		${SRCS.test:.c=}
 
 DEPS.matrix=		rbuf.o kevent.o debouncer.o
+DEPS.binder=		rbuf.o kevent.o keymap.o
 
 all: ${BINS.test}
 	echo ${BINS.test}

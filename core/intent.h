@@ -1,0 +1,44 @@
+#pragma once
+
+#include "action.h"
+#include "config.h"
+#include "rbuf.h"
+
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdlib.h>
+
+/* intent = binder output event (press/release of a resolved output). */
+
+enum intent_kind {
+    INTENT_KIND_NONE = 0,
+    INTENT_KIND_KEY,
+    INTENT_KIND_MOD,
+    INTENT_KIND_ACTION,
+};
+
+struct intent {
+    enum intent_kind kind;
+    bool press;
+    union {
+        uint8_t keycode; /* HID keycode */
+        uint8_t mods;    /* modifier bitmask */
+        struct {
+            action_fn fn;
+            action_arg arg;
+        } action;
+    } v;
+};
+
+static inline enum intent_kind
+intent_kind(struct intent in)
+{
+    return in.kind;
+}
+static inline bool
+intent_press(struct intent in)
+{
+    return in.press;
+}
+
+DECL_RBUF(intent_rbuf, struct intent, INTENT_RBUF_LEN)
