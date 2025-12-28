@@ -21,7 +21,6 @@ struct binding {
     union {
         uint8_t keycode;
         uint8_t mods;
-        uint16_t u16; /* generic storage for simple bindings */
         struct {
             action_fn fn;
             action_arg arg;

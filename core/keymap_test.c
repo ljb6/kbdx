@@ -7,7 +7,8 @@
 #define assert_binding(b, e)                                                   \
     do {                                                                       \
         assert(b->kind == e.kind);                                             \
-        assert(b->v.u16 == e.v.u16);                                           \
+        assert(b->v.keycode == e.v.keycode);                                   \
+        assert(b->v.mods == e.v.mods);                                         \
     } while (0)
 
 int
