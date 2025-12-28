@@ -9,6 +9,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define MAX_LAYERS      8
+#define BASE_LAYER_MASK 0x01
+
 struct binder *
 binder_make(void)
 {
@@ -110,5 +113,63 @@ binder_update(struct binder *bnd, kevent_rbuf *kevs, intent_rbuf *out)
             if (out)
                 push_intent(out, false, stored);
         }
+    }
+}
+
+// -----------------------------------------------------------------------------
+// layer change logic
+// -----------------------------------------------------------------------------
+//
+uint8_t
+binder_active_layer(const struct binder *bnd)
+{
+    return bnd ? bnd->layer : 0;
+}
+
+uint8_t
+binder_laymask(const struct binder *bnd)
+{
+    return bnd ? bnd->laymask : BASE_LAYER_MASK;
+}
+
+void
+binder_set_laymask(struct binder *bnd, uint8_t laymask)
+{
+    if (!bnd)
+        return;
+    size_t max_layers = keymap_layer_count();
+    uint8_t allowed =
+        (max_layers >= 8) ? 0xFFu : (uint8_t)((1u << max_layers) - 1u);
+    bnd->laymask = laymask & allowed;
+    if ((bnd->laymask & BASE_LAYER_MASK) == 0) {
+        bnd->laymask |= BASE_LAYER_MASK;
+    }
+    for (int l = (int)max_layers - 1; l >= 0; --l) {
+        if (bnd->laymask & (1u << l)) {
+            bnd->layer = (uint8_t)l;
+            return;
+        }
+    }
+    bnd->layer = 0;
+}
+void
+action_layer_mo(struct binder *bnd, bool press, action_arg arg)
+{
+    uint8_t layer = arg.u8[0];
+    uint8_t bit   = (layer < MAX_LAYERS) ? (uint8_t)(1u << layer) : 0;
+    if (press) {
+        binder_set_laymask(bnd, bnd->laymask | bit);
+    } else {
+        binder_set_laymask(bnd, bnd->laymask & ~bit);
+    }
+}
+
+void
+action_layer_toggle(struct binder *bnd, bool press, action_arg arg)
+{
+    uint8_t layer = arg.u8[0];
+    uint8_t bit   = (layer < MAX_LAYERS) ? (uint8_t)(1u << layer) : 0;
+    if (press) {
+        binder_set_laymask(bnd, bnd->laymask ^ bit);
     }
 }

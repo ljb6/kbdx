@@ -5,8 +5,9 @@
 #include <stdio.h>
 
 static void
-foo_action(bool press, action_arg arg)
+foo_action(struct binder *bnd, bool press, action_arg arg)
 {
+    (void)bnd;
     (void)press;
     (void)arg;
 }

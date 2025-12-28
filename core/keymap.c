@@ -9,6 +9,7 @@ const struct layer keymap[] = {
         {
             /* layer 0 */
             [KIDX(0, 0)] = K(KEY_A),
+            [KIDX(1, 0)] = L(toggle, 1), /* toggle layer 1 */
             [KIDX(2, 0)] = K(KEY_B),
             [KIDX(3, 0)] = K(KEY_C),
             [KIDX(0, 1)] = M(MOD_SHIFT),

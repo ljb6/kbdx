@@ -24,3 +24,8 @@ void binder_reset(struct binder *bnd);
 
 /* Consume kevents and push resolved intents into out (if non-NULL). */
 void binder_update(struct binder *bnd, kevent_rbuf *kevs, intent_rbuf *out);
+
+/* Layer helpers */
+uint8_t binder_active_layer(const struct binder *bnd);
+uint8_t binder_laymask(const struct binder *bnd);
+void binder_set_laymask(struct binder *bnd, uint8_t laymask);

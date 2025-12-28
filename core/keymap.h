@@ -38,11 +38,14 @@ keymap_layer_name(uint8_t layer)
 /* Convenience macros for declaring keymaps */
 #ifndef KEYMAP_BINDING_MACROS
 #define KEYMAP_BINDING_MACROS
-#define K(code)    BIND_KEYCODE(code)
-#define M(mod)     BIND_MOD(mod)
-#define A(fn, arg) BIND_ACTION(fn, arg)
-#define N          BIND_NONE
+#define K(code)      BIND_KEYCODE(code)
+#define M(mod)       BIND_MOD(mod)
+#define A(fn, arg)   BIND_ACTION(fn, arg)
+#define L(op, layer) BIND_ACTION((action_layer_##op), (layer))
+#define N            BIND_NONE
 #endif
+
+extern void action_layer_toggle(struct binder *bnd, bool press, action_arg);
 
 /* Number of layers compiled in. */
 static inline size_t

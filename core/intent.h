@@ -23,10 +23,7 @@ struct intent {
     union {
         uint8_t keycode; /* HID keycode */
         uint8_t mods;    /* modifier bitmask */
-        struct {
-            action_fn fn;
-            action_arg arg;
-        } action;
+        struct action action;
     } v;
 };
 

@@ -9,4 +9,10 @@ typedef union action_arg {
     uint8_t u8[2];
 } action_arg;
 
-typedef void (*action_fn)(bool press, action_arg arg);
+struct binder;
+typedef void (*action_fn)(struct binder *bnd, bool press, action_arg arg);
+
+struct action {
+    action_fn fn;
+    action_arg arg;
+};
