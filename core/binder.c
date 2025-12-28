@@ -66,7 +66,8 @@ push_intent(intent_rbuf *out, bool press, const struct binding *b)
 static const struct binding *
 resolve_binding(struct binder *bnd, uint8_t kidx)
 {
-    // for now only accept layer 0
+    // TODO: for now only accept layer 0
+    (void)bnd;
     const struct binding *b = keymap_lookup(0, kidx);
     return b;
 }

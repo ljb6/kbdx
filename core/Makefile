@@ -4,7 +4,7 @@
 CC=			cc
 CFLAGS=			-std=c99 -Wall -Wextra -pedantic
 CFLAGS+=		-I.
-CFLAGS+=		-DLOG_LEVEL=DEBUG
+#CFLAGS+=		-DLOG_LEVEL=DEBUG
 CFLAGS.objs=		-MMD -MP
 CFLAGS.cov=		${CFLAGS} --coverage
 LDFLAGS.cov=		${LDFLAGS} --coverage
