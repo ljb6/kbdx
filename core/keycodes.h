@@ -17,6 +17,7 @@ enum binding_kind {
 
 struct binding {
     enum binding_kind kind;
+    const char *name;
     union {
         uint8_t keycode;
         uint8_t mods;
@@ -124,12 +125,14 @@ enum modifier_bits {
 };
 
 /* Binding helpers for keymaps/binder */
-#define BIND_NONE ((struct binding){.kind = BINDING_NONE, .v = {0}})
+#define BIND_NONE                                                              \
+    ((struct binding){.kind = BINDING_NONE, .name = NULL, .v = {0}})
 #define BIND_KEYCODE(code)                                                     \
-    ((struct binding){.kind = BINDING_KEY, .v.keycode = code})
-#define BIND_MOD(modbits)                                                      \
-    ((struct binding){.kind = BINDING_MOD, .v.mods = modbits})
+    ((struct binding){.kind = BINDING_KEY, .name = #code, .v.keycode = code})
+#define BIND_MOD(bits)                                                         \
+    ((struct binding){.kind = BINDING_MOD, .name = #bits, .v.mods = bits})
 #define BIND_ACTION(func, argval)                                              \
     ((struct binding){                                                         \
         .kind     = BINDING_ACTION,                                            \
+        .name     = #func,                                                     \
         .v.action = {.fn = (func), .arg = (action_arg){.u16 = argval}}})
