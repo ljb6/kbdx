@@ -1,6 +1,7 @@
 #include "binder.h"
 #include "intent.h"
 #include "kevent.h"
+#include "keycodes.h"
 #include "keymap.h"
 #include "kidx.h"
 #include "log.h"
@@ -59,6 +60,7 @@ push_intent(intent_rbuf *out, bool press, const struct binding *b)
             in.kind         = INTENT_KIND_ACTION;
             in.v.action.fn  = b->v.action.fn;
             in.v.action.arg = b->v.action.arg;
+
             break;
         default:
             return; /* internal/none must not leave binder */
@@ -69,9 +71,8 @@ push_intent(intent_rbuf *out, bool press, const struct binding *b)
 static const struct binding *
 resolve_binding(struct binder *bnd, uint8_t kidx)
 {
-    // TODO: for now only accept layer 0
-    (void)bnd;
-    const struct binding *b = keymap_lookup(0, kidx);
+    uint8_t layer           = binder_layer(bnd);
+    const struct binding *b = keymap_lookup(layer, kidx);
     return b;
 }
 
@@ -90,38 +91,45 @@ binder_update(struct binder *bnd, kevent_rbuf *kevs, intent_rbuf *out)
         kevent kv;
         if (!kevent_rbuf_pop(kevs, &kv))
             break;
-        bool press                   = kevent_press(kv);
-        uint8_t kidx                 = kevent_kidx(kv);
-        const struct binding *stored = bnd->bindings[kidx];
+
+        bool skip               = false;
+        bool press              = kevent_press(kv);
+        uint8_t kidx            = kevent_kidx(kv);
+        const struct binding *b = bnd->bindings[kidx];
+
+        if ((press && b) || (!press && !b))
+            continue;
 
         if (press) {
-            if (stored)
-                continue;
-
-            const struct binding *b = resolve_binding(bnd, kidx);
-            bnd->bindings[kidx]     = b;
-
+            b = resolve_binding(bnd, kidx);
             log_debug("[  BIND] %u:%u -> %s", kidx_col(kidx), kidx_row(kidx),
                       b->name);
-            if (out)
-                push_intent(out, true, b);
+
+            bnd->bindings[kidx] = b;
+            if (b && b->kind == BINDING_INTERNAL) {
+                b->v.action.fn(bnd, press, b->v.action.arg);
+                b = NULL;
+            }
         } else {
-            if (stored == NULL)
-                continue;
-            bnd->bindings[kidx] = NULL;
             log_debug("[UNBIND] %u:%u", kidx_col(kidx), kidx_row(kidx));
-            if (out)
-                push_intent(out, false, stored);
+            bnd->bindings[kidx] = NULL;
+            if (b && b->kind == BINDING_INTERNAL) {
+                b->v.action.fn(bnd, press, b->v.action.arg);
+                b = NULL;
+            }
         }
+
+        if (out && b)
+            push_intent(out, press, b);
     }
 }
 
 // -----------------------------------------------------------------------------
 // layer change logic
 // -----------------------------------------------------------------------------
-//
+
 uint8_t
-binder_active_layer(const struct binder *bnd)
+binder_layer(const struct binder *bnd)
 {
     return bnd ? bnd->layer : 0;
 }
@@ -146,14 +154,16 @@ binder_set_laymask(struct binder *bnd, uint8_t laymask)
     }
     for (int l = (int)max_layers - 1; l >= 0; --l) {
         if (bnd->laymask & (1u << l)) {
+            log_debug("[ LAYER] %u -> %u", bnd->layer, (uint8_t)l);
             bnd->layer = (uint8_t)l;
             return;
         }
     }
+    log_debug("[LAYER] %u -> %u", bnd->layer, 0);
     bnd->layer = 0;
 }
 void
-action_layer_mo(struct binder *bnd, bool press, action_arg arg)
+action_layer_momentary(struct binder *bnd, bool press, action_arg arg)
 {
     uint8_t layer = arg.u8[0];
     uint8_t bit   = (layer < MAX_LAYERS) ? (uint8_t)(1u << layer) : 0;

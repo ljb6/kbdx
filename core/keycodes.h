@@ -11,8 +11,7 @@ enum binding_kind {
     BINDING_KEY,
     BINDING_MOD,
     BINDING_ACTION,
-    /* Internal-only kinds (never emitted as intents) */
-    BINDING_IN_ACTION,
+    BINDING_INTERNAL,
 };
 
 struct binding {
@@ -133,5 +132,10 @@ enum modifier_bits {
 #define BIND_ACTION(func, argval)                                              \
     ((struct binding){                                                         \
         .kind     = BINDING_ACTION,                                            \
+        .name     = #func,                                                     \
+        .v.action = {.fn = (func), .arg = (action_arg){.u16 = argval}}})
+#define BIND_INTERNAL(func, argval)                                            \
+    ((struct binding){                                                         \
+        .kind     = BINDING_INTERNAL,                                          \
         .name     = #func,                                                     \
         .v.action = {.fn = (func), .arg = (action_arg){.u16 = argval}}})
