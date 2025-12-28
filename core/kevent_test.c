@@ -33,7 +33,7 @@ main(void)
 
     /* kidx masks off press bit */
     assert(kevent_kidx(kevent_from_raw(0xFFu)) == 0x7Fu);
-    assert(kidx(3, 2) == ((3u & 0x07u) | (2u << 4)));
+    assert(KIDX(3, 2) == ((3u & 0x07u) | (2u << 4)));
 
     puts("OK");
     return 0;

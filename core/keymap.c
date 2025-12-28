@@ -8,21 +8,21 @@ const struct layer keymap[] = {
         "Base",
         {
             /* layer 0 */
-            [kidx(0, 0)] = K(KEY_A),
-            [kidx(2, 0)] = K(KEY_B),
-            [kidx(3, 0)] = K(KEY_C),
-            [kidx(0, 1)] = M(MOD_SHIFT),
+            [KIDX(0, 0)] = K(KEY_A),
+            [KIDX(2, 0)] = K(KEY_B),
+            [KIDX(3, 0)] = K(KEY_C),
+            [KIDX(0, 1)] = M(MOD_SHIFT),
         },
     },
     {
         "Fn",
         {
             /* layer 1 */
-            [kidx(0, 0)] = K(KEY_F1),
-            [kidx(1, 0)] = K(KEY_F2),
-            [kidx(2, 0)] = K(KEY_F3),
-            [kidx(3, 0)] = K(KEY_F4),
-            [kidx(0, 1)] = N,
+            [KIDX(0, 0)] = K(KEY_F1),
+            [KIDX(1, 0)] = K(KEY_F2),
+            [KIDX(2, 0)] = K(KEY_F3),
+            [KIDX(3, 0)] = K(KEY_F4),
+            [KIDX(0, 1)] = N,
         },
     },
     {

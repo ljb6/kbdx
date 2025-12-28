@@ -4,8 +4,8 @@
 kevent
 make_kevent(uint8_t col, uint8_t row, bool press)
 {
-    uint8_t k = kidx(col, row) << 1;
-    return (kevent){.v = k | (press ? 1 : 0) };
+    uint8_t k = KIDX(col, row) << 1;
+    return (kevent){.v = k | (press ? 1 : 0)};
 }
 
 uint8_t
@@ -29,5 +29,5 @@ kevent_press(kevent kv)
 uint8_t
 kevent_kidx(kevent kv)
 {
-    return kv.v >>1;
+    return kv.v >> 1;
 }
