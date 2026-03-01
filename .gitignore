@@ -5,3 +5,5 @@
 *.elf
 *.d
 *.log
+keyboards/*/keyboard.c
+keyboards/*/keyboard.h

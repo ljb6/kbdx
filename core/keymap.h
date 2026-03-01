@@ -34,8 +34,8 @@ struct layer {
 };
 
 extern const struct layer keymap[KEYMAP_LAYERS] KEYMAP_STORAGE;
-extern void action_layer_toggle(struct binder *bnd, bool press, action_arg);
-extern void action_layer_momentary(struct binder *bnd, bool press, action_arg);
+extern void layer_toggle(struct binder *bnd, bool press, action_arg);
+extern void layer_momentary(struct binder *bnd, bool press, action_arg);
 extern void action_mouse_button(struct binder *bnd, bool press, action_arg);
 
 static inline const char *
@@ -50,7 +50,7 @@ keymap_layer_name(uint8_t layer)
 #define K(code)      BIND_KEYCODE(code)
 #define M(mod)       BIND_MOD(mod)
 #define A(fn, arg)   BIND_ACTION(fn, arg)
-#define L(op, layer) BIND_INTERNAL((action_layer_##op), (layer))
+#define L(op, layer) BIND_INTERNAL((layer_##op), (layer))
 #define N            BIND_NONE
 
 /* Number of layers compiled in. */

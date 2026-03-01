@@ -171,7 +171,7 @@ binder_set_laymask(struct binder *bnd, uint8_t laymask)
     bnd->layer = 0;
 }
 void
-action_layer_momentary(struct binder *bnd, bool press, action_arg arg)
+layer_momentary(struct binder *bnd, bool press, action_arg arg)
 {
     uint8_t layer = arg.u8[0];
     uint8_t bit   = (layer < MAX_LAYERS) ? (uint8_t)(1u << layer) : 0;
@@ -183,7 +183,7 @@ action_layer_momentary(struct binder *bnd, bool press, action_arg arg)
 }
 
 void
-action_layer_toggle(struct binder *bnd, bool press, action_arg arg)
+layer_toggle(struct binder *bnd, bool press, action_arg arg)
 {
     uint8_t layer = arg.u8[0];
     uint8_t bit   = (layer < MAX_LAYERS) ? (uint8_t)(1u << layer) : 0;

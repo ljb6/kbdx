@@ -1,0 +1,15 @@
+(keyboard
+  (layer base
+    ((0 0) => (KEY A))
+    ((1 0) => (TOGGLE fn))
+    ((2 0) => (KEY B))
+    ((3 0) => (KEY C))
+    ((0 1) => (MOD SHIFT))
+    ((1 1) => (MOMENT fn)))
+
+  (layer fn
+    ((0 0) => (KEY F1))
+    ((1 0) => (KEY F2))
+    ((2 0) => (KEY F3))
+    ((3 0) => (KEY F4))
+    ((0 1) => _)))

@@ -6,14 +6,14 @@
 #include <string.h>
 
 void
-action_layer_toggle(struct binder *bnd, bool press, action_arg arg)
+layer_toggle(struct binder *bnd, bool press, action_arg arg)
 {
     (void)bnd;
     (void)press;
     (void)arg;
 }
 void
-action_layer_momentary(struct binder *bnd, bool press, action_arg arg)
+layer_momentary(struct binder *bnd, bool press, action_arg arg)
 {
     (void)bnd;
     (void)press;
