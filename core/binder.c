@@ -68,12 +68,16 @@ push_intent(intent_rbuf *out, bool press, const struct binding *b)
     (void)intent_rbuf_push(out, &in);
 }
 
-static const struct binding *
-resolve_binding(struct binder *bnd, uint8_t kidx)
+static bool
+resolve_binding(struct binder *bnd, uint8_t kidx, struct binding *out)
 {
-    uint8_t layer           = binder_layer(bnd);
-    const struct binding *b = keymap_lookup(layer, kidx);
-    return b;
+    if (!out)
+        return false;
+    const struct binding *src = keymap_lookup(binder_layer(bnd), kidx);
+    if (!src)
+        return false;
+    storage_read(out, src, sizeof(*out));
+    return true;
 }
 
 /* Simple binder update implementation.
@@ -92,35 +96,39 @@ binder_update(struct binder *bnd, kevent_rbuf *kevs, intent_rbuf *out)
         if (!kevent_rbuf_pop(kevs, &kv))
             break;
 
-        bool skip               = false;
-        bool press              = kevent_press(kv);
-        uint8_t kidx            = kevent_kidx(kv);
-        const struct binding *b = bnd->bindings[kidx];
+        bool press    = kevent_press(kv);
+        uint8_t kidx  = kevent_kidx(kv);
+        bool internal = false;
+        if (kidx >= KEYMAP_SIZE)
+            continue;
+        struct binding b = bnd->bindings[kidx];
 
-        if ((press && b) || (!press && !b))
+        if ((press && b.kind != BINDING_NONE) ||
+            (!press && b.kind == BINDING_NONE))
             continue;
 
         if (press) {
-            b = resolve_binding(bnd, kidx);
+            if (!resolve_binding(bnd, kidx, &b))
+                b = (struct binding){0};
             log_debug("[  BIND] %u:%u -> %s", kidx_col(kidx), kidx_row(kidx),
-                      b->name);
+                      b.name);
 
             bnd->bindings[kidx] = b;
-            if (b && b->kind == BINDING_INTERNAL) {
-                b->v.action.fn(bnd, press, b->v.action.arg);
-                b = NULL;
+            if (b.kind == BINDING_INTERNAL) {
+                b.v.action.fn(bnd, press, b.v.action.arg);
+                internal = true;
             }
         } else {
             log_debug("[UNBIND] %u:%u", kidx_col(kidx), kidx_row(kidx));
-            bnd->bindings[kidx] = NULL;
-            if (b && b->kind == BINDING_INTERNAL) {
-                b->v.action.fn(bnd, press, b->v.action.arg);
-                b = NULL;
+            bnd->bindings[kidx].kind = BINDING_NONE;
+            if (b.kind == BINDING_INTERNAL) {
+                b.v.action.fn(bnd, press, b.v.action.arg);
+                internal = true;
             }
         }
 
-        if (out && b)
-            push_intent(out, press, b);
+        if (out && !internal)
+            push_intent(out, press, &b);
     }
 }
 

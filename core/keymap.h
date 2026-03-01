@@ -16,25 +16,34 @@
 #ifndef KEYMAP_STORAGE
 #define KEYMAP_STORAGE
 #endif
+#ifndef storage_ptr
+#define storage_ptr(T, X) ((T)(*(X)))
+#endif
+
 #ifndef storage_read
-#define storage_read(X) (*(X))
+static inline void
+storage_read(void *dst, const void *src, size_t size)
+{
+    memcpy(dst, src, size);
+}
 #endif
 
 struct layer {
-    char *const name;
+    const char *const name;
     struct binding bindings[KEYMAP_SIZE];
 };
 
 extern const struct layer keymap[KEYMAP_LAYERS] KEYMAP_STORAGE;
 extern void action_layer_toggle(struct binder *bnd, bool press, action_arg);
 extern void action_layer_momentary(struct binder *bnd, bool press, action_arg);
+extern void action_mouse_button(struct binder *bnd, bool press, action_arg);
 
 static inline const char *
 keymap_layer_name(uint8_t layer)
 {
     if (layer >= KEYMAP_LAYERS)
         return "";
-    return (const char *)storage_read(&keymap[layer].name);
+    return storage_ptr(const char *, &keymap[layer].name);
 }
 
 /* Convenience macros for declaring keymaps */

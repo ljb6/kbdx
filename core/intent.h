@@ -37,5 +37,10 @@ intent_press(struct intent in)
 {
     return in.press;
 }
+static inline uint8_t
+intent_keycode(const struct intent *in)
+{
+    return in ? in->v.keycode : 0;
+}
 
 DECL_RBUF(intent_rbuf, struct intent, INTENT_RBUF_LEN)

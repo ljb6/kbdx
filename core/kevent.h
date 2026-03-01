@@ -12,7 +12,7 @@
  *   bit  0    : press  (1 press, 0 release)
  *   bits 1..7 : key index (kidx)
  */
-typedef struct {
+typedef struct kevent {
     uint8_t v;
 } kevent;
 

@@ -18,7 +18,7 @@
 #endif
 
 #ifndef LOG_PREFIX
-#define LOG_PREFIX ""
+#define LOG_PREFIX ">"
 #endif
 
 #ifndef LOG_SUFFIX
@@ -32,12 +32,7 @@
 #define LOG_MAX_LEN 1024
 #define log_printf(fmt, ...)                                                   \
     do {                                                                       \
-        char msg[LOG_MAX_LEN];                                                 \
-        int n = snprintf(msg, LOG_MAX_LEN, fmt, ##__VA_ARGS__);                \
-        if (write(STDOUT_FILENO, msg, n) == -1) {                              \
-            perror("write stdout");                                            \
-            exit(EXIT_FAILURE);                                                \
-        }                                                                      \
+        (void)printf(fmt, ##__VA_ARGS__);                                      \
     } while (0)
 
 #define log_warn(fmt, ...)                                                     \

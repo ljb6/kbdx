@@ -12,7 +12,7 @@
 #include <stdint.h>
 
 struct binder {
-    const struct binding *bindings[KEYMAP_SIZE];
+    struct binding bindings[KEYMAP_SIZE];
     uint8_t laymask; /* bitmask of active layers */
     uint8_t layer;   /* highest active layer */
 };
