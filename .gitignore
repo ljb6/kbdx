@@ -7,5 +7,7 @@
 *.log
 deps/local/
 build/
+conformance/.build/
+conformance/kbdx/checker/*.log
 keyboards/*/keyboard.c
 keyboards/*/keyboard.h

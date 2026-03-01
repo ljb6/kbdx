@@ -1,0 +1,27 @@
+;; HID keycode -> KC symbol map.
+;; Mirrors the HID keycode values in core/keycodes.h.
+(define hid-keycode->kc
+  '((0 . KC_NONE)
+    (4 . KC_A) (5 . KC_B) (6 . KC_C) (7 . KC_D) (8 . KC_E) (9 . KC_F)
+    (10 . KC_G) (11 . KC_H) (12 . KC_I) (13 . KC_J) (14 . KC_K) (15 . KC_L)
+    (16 . KC_M) (17 . KC_N) (18 . KC_O) (19 . KC_P) (20 . KC_Q) (21 . KC_R)
+    (22 . KC_S) (23 . KC_T) (24 . KC_U) (25 . KC_V) (26 . KC_W) (27 . KC_X)
+    (28 . KC_Y) (29 . KC_Z)
+    (30 . KC_1) (31 . KC_2) (32 . KC_3) (33 . KC_4) (34 . KC_5)
+    (35 . KC_6) (36 . KC_7) (37 . KC_8) (38 . KC_9) (39 . KC_0)
+    (40 . KC_ENTER) (41 . KC_ESCAPE) (42 . KC_BACKSPACE) (43 . KC_TAB)
+    (44 . KC_SPACE) (45 . KC_MINUS) (46 . KC_EQUAL) (47 . KC_LEFT_BRACKET)
+    (48 . KC_RIGHT_BRACKET) (49 . KC_BACKSLASH) (50 . KC_NONUS_HASH)
+    (51 . KC_SEMICOLON) (52 . KC_QUOTE) (53 . KC_GRAVE) (54 . KC_COMMA)
+    (55 . KC_PERIOD) (56 . KC_SLASH)
+    (58 . KC_F1) (59 . KC_F2) (60 . KC_F3) (61 . KC_F4) (62 . KC_F5)
+    (63 . KC_F6) (64 . KC_F7) (65 . KC_F8) (66 . KC_F9) (67 . KC_F10)
+    (68 . KC_F11) (69 . KC_F12)
+    (73 . KC_INSERT) (74 . KC_HOME) (75 . KC_PAGE_UP) (76 . KC_DELETE)
+    (77 . KC_END) (78 . KC_PAGE_DOWN) (79 . KC_RIGHT) (80 . KC_LEFT)
+    (81 . KC_DOWN) (82 . KC_UP)
+    (128 . KC_VOL_UP) (129 . KC_VOL_DOWN)))
+
+(define (keycode->kc-symbol code)
+  (let ((hit (and (integer? code) (assv code hid-keycode->kc))))
+    (and hit (cdr hit))))
