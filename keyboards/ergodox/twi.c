@@ -1,5 +1,3 @@
-/* SPDX-License-Identifier: 0BSD */
-
 #include "twi.h"
 
 #include <avr/io.h>

@@ -1,6 +1,8 @@
 #pragma once
 
 #include "binder.h"
+#include "info.h"
+#include "mouse.h"
 
 #include <stdint.h>
 

@@ -26,8 +26,6 @@ mouse_decode_ps2_packet(const struct ps2dec *dec, int8_t *dx, int8_t *dy)
     return true;
 }
 
-#define NAME_VERSION "kbdx 0.1"
-
 static byte_rbuf *g_ps2buf;
 static struct ps2dec *g_ps2dec;
 
@@ -36,14 +34,6 @@ mouse_init(byte_rbuf *ps2buf, struct ps2dec *ps2dec)
 {
     g_ps2buf = ps2buf;
     g_ps2dec = ps2dec;
-}
-
-void
-print_firmware_config(void)
-{
-    printf(NAME_VERSION "\n");
-    printf("config: cpu=%lu rows=%u cols=%u\n",
-           (unsigned long)F_CPU, (unsigned)KB_ROWS, (unsigned)KB_COLS);
 }
 
 void

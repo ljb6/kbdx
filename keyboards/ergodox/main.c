@@ -1,13 +1,19 @@
 #include "binder.h"
 #include "clock.h"
 #include "actions.h"
+#include "ergodox.h"
+#include "info.h"
 #include "kevent.h"
 #include "led.h"
+#include "left_hand.h"
 #include "matrix.h"
+#include "mouse.h"
 #include "ps2.h"
 #include "ps2dec.h"
 #include "rbuf.h"
+#include "right_hand.h"
 #include "stats.h"
+#include "twi.h"
 #include "usb.h"
 
 #include <avr/interrupt.h>
@@ -30,31 +36,26 @@ usb_putchar(char c, FILE *stream)
     return (int)usb_debug_putchar(c);
 }
 
-/* Low-level functions from board/twi/usb libs */
-void board_setup(void);
-uint8_t prepare_left();
-uint8_t end_left();
-
-static bool
-decode_ps2_mouse(const struct ps2dec *dec, int8_t *dx, int8_t *dy)
+void
+print_firmware_config(void)
 {
-    uint8_t hdr = ps2dec_hdr(dec);
-    if ((hdr & 0x08u) == 0) {
-        return false; /* invalid sync bit */
-    }
-
-    /* If packet overflowed, keep button state but drop movement. */
-    if ((hdr & 0xC0u) != 0) {
-        *dx = 0;
-        *dy = 0;
-        return true;
-    }
-
-    *dx = (int8_t)ps2dec_x(dec);
-    /* PS/2 Y is opposite to USB HID relative Y. */
-    *dy = (int8_t)(-((int8_t)ps2dec_y(dec)));
-    return true;
+    printf(NAME_VERSION "\n");
+    printf("config: cpu=%lu rows=%u cols=%u\n",
+           (unsigned long)F_CPU, (unsigned)KB_ROWS, (unsigned)KB_COLS);
+    left_hand_print_config();
+    right_hand_print_config();
 }
+
+void
+matrix_scan(struct cstate *cst)
+{
+    if (!cst)
+        return;
+    left_hand_scan(cst);
+    right_hand_scan(cst);
+}
+
+static struct ps2dec g_ps2dec;
 
 int
 main(void)
@@ -69,7 +70,8 @@ main(void)
     fdevopen(&usb_putchar, NULL);
 
     /* configure hardware matrix scanner */
-    board_setup();
+    (void)left_hand_init();
+    right_hand_init();
 
     /* Wait for 2 secods util the USB hub in the between the teensy
      * and the track point */
@@ -81,7 +83,7 @@ main(void)
     _delay_ms(500);
     led_off(LED1 | LED2);
     _delay_ms(500);
-    printf(NAME_VERSION "\n");
+    print_firmware_config();
 
     byte_rbuf *ps2buf   = byte_rbuf_make(8);
     kevent_rbuf *mevbuf = kevent_rbuf_make(8);
@@ -95,9 +97,10 @@ main(void)
     (void)intbuf;
     (void)bnd;
 
-    struct ps2dec dec;
     ps2_init(ps2buf);
-    ps2dec_init(&dec);
+    ps2dec_init(&g_ps2dec);
+    mouse_init(ps2buf, &g_ps2dec);
+    mouse_reset_all();
 
     ticks last_stats    = 0;
     uint16_t scan_count = 0;
@@ -142,12 +145,13 @@ main(void)
         /* STEP 5. PS/2 feed (e.g., trackpoint) */
         while (ps2_ready()) {
             uint8_t b = ps2_read();
-            if (ps2dec_feed(&dec, b)) {
+            if (ps2dec_feed(&g_ps2dec, b)) {
                 ++ps2_packets;
                 int8_t dx = 0;
                 int8_t dy = 0;
-                if (decode_ps2_mouse(&dec, &dx, &dy)) {
-                    usb_mouse(action_mouse_buttons_current(), -dx, -dy, 0);
+                if (mouse_decode_ps2_packet(&g_ps2dec, &dx, &dy)) {
+                    mouse_usb(action_mouse_buttons_current(), (int8_t)-dx,
+                              (int8_t)-dy);
                 }
             }
         }

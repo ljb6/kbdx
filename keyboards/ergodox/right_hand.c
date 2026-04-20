@@ -1,12 +1,11 @@
-#include "left_matrix.h"
+#include "right_hand.h"
 #include "matrix.h"
-#include "mcp23018_matrix.h"
-#include "twi.h"
 
 #include <avr/io.h>
 #include <avr/pgmspace.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <util/delay.h>
 
 #define NROWS 6
@@ -19,10 +18,6 @@ static const uint8_t PROGMEM col_pins[NCOLS / 2] = {0xB0, 0xB1, 0xB2, 0xB3,
 
 static const uint8_t PROGMEM unused_pins[] = {0xC7, 0xD7, 0xD5,
                                               0xD2, 0xE6, 0xB4};
-
-uint8_t prepare_left(void);
-uint8_t end_left(void);
-uint8_t read_col(uint8_t col);
 
 static inline void
 set_ddr(uint8_t pin)
@@ -149,12 +144,8 @@ rd_pin(uint8_t pin)
 }
 
 void
-board_setup(void)
+right_hand_init(void)
 {
-    /* Init I2C expander on the left half. */
-    twi_init();
-    left_matrix_reset();
-
     /* Rows as inputs with pull-ups, right-half columns as inputs (hi-Z). */
     for (uint8_t i = 0; i < NROWS; ++i) {
         clr_ddr(pgm_read_byte(&row_pins[i]));
@@ -168,20 +159,6 @@ board_setup(void)
         clr_ddr(pgm_read_byte(&unused_pins[i]));
         set_port(pgm_read_byte(&unused_pins[i]));
     }
-
-    (void)prepare_left();
-}
-
-uint8_t
-prepare_left(void)
-{
-    return left_matrix_prepare();
-}
-
-uint8_t
-end_left(void)
-{
-    return left_matrix_release();
 }
 
 static uint8_t
@@ -201,28 +178,19 @@ read_right(uint8_t col)
     return data;
 }
 
-uint8_t
-read_col(uint8_t col)
-{
-    if (col >= NCOLS)
-        return 0;
-    if (col < 7)
-        return left_matrix_read_col(col);
-    return read_right(col);
-}
-
 void
-matrix_scan(struct cstate *cst)
+right_hand_scan(struct cstate *cst)
 {
     if (!cst)
         return;
-    left_matrix_scan(cst);
     for (uint8_t c = 7; c < cst->ncols; ++c) {
         cst->value[c] = read_right(c);
-#ifdef DEBUG
-        if (cst->value[c]) {
-            printf("col %u = 0x%02x\r\n", c, cst->value[c]);
-        }
-#endif
     }
+}
+
+void
+right_hand_print_config(void)
+{
+    printf("right_hand: driver=gpio cols=%u rows=%u\n",
+           (unsigned)(NCOLS / 2), (unsigned)NROWS);
 }

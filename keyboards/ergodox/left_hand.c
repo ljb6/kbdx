@@ -1,25 +1,27 @@
-#include "left_matrix.h"
+#include "left_hand.h"
 #include "matrix.h"
-#include "mcp23018_matrix.h"
+#include "mcp23018.h"
+#include "twi.h"
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
 
 #define LEFT_MATRIX_COLS 7
 
 static bool g_left_ready;
 
 void
-left_matrix_reset(void)
+left_hand_reset(void)
 {
     g_left_ready = false;
 }
 
 uint8_t
-left_matrix_prepare(void)
+left_hand_init(void)
 {
-    if (g_left_ready)
-        return 0;
+    left_hand_reset();
+    twi_init();
     if (mcp23018_matrix_init() != 0)
         return 0xFFu;
     g_left_ready = true;
@@ -27,7 +29,7 @@ left_matrix_prepare(void)
 }
 
 uint8_t
-left_matrix_release(void)
+left_hand_release(void)
 {
     if (!g_left_ready)
         return 0;
@@ -38,13 +40,13 @@ left_matrix_release(void)
 }
 
 bool
-left_matrix_ready(void)
+left_hand_ready(void)
 {
     return g_left_ready;
 }
 
 uint8_t
-left_matrix_read_col(uint8_t col)
+left_hand_read_col(uint8_t col)
 {
     uint8_t data = 0xFF;
     if (!g_left_ready || col >= LEFT_MATRIX_COLS)
@@ -55,11 +57,18 @@ left_matrix_read_col(uint8_t col)
 }
 
 void
-left_matrix_scan(struct cstate *cst)
+left_hand_scan(struct cstate *cst)
 {
     if (!cst)
         return;
     for (uint8_t col = 0; col < cst->ncols && col < LEFT_MATRIX_COLS; ++col) {
-        cst->value[col] = (uint8_t)~left_matrix_read_col(col);
+        cst->value[col] = (uint8_t)~left_hand_read_col(col);
     }
+}
+
+void
+left_hand_print_config(void)
+{
+    printf("left_hand: driver=mcp23018 transport=twi cols=%u\n",
+           (unsigned)LEFT_MATRIX_COLS);
 }

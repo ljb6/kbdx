@@ -1,3 +1,7 @@
 *_test
 .build
+*.o
+*.hex
+*.elf
+*.d
 *.log
