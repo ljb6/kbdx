@@ -3,6 +3,7 @@
 #include "mcp23018.h"
 #include "twi.h"
 
+#include <avr/pgmspace.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -69,6 +70,6 @@ left_hand_scan(struct cstate *cst)
 void
 left_hand_print_config(void)
 {
-    printf("left_hand: driver=mcp23018 transport=twi cols=%u\n",
-           (unsigned)LEFT_MATRIX_COLS);
+    printf_P(PSTR("left_hand: driver=mcp23018 transport=twi cols=%u\n"),
+             (unsigned)LEFT_MATRIX_COLS);
 }

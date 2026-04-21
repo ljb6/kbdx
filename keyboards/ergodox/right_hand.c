@@ -191,6 +191,6 @@ right_hand_scan(struct cstate *cst)
 void
 right_hand_print_config(void)
 {
-    printf("right_hand: driver=gpio cols=%u rows=%u\n",
-           (unsigned)(NCOLS / 2), (unsigned)NROWS);
+    printf_P(PSTR("right_hand: driver=gpio cols=%u rows=%u\n"),
+             (unsigned)(NCOLS / 2), (unsigned)NROWS);
 }

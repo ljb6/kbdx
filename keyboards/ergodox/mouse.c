@@ -4,6 +4,7 @@
 #include "ps2.h"
 #include "usb.h"
 
+#include <avr/pgmspace.h>
 #include <stdint.h>
 #include <stdio.h>
 

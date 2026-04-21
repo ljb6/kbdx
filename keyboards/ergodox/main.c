@@ -13,11 +13,11 @@
 #include "rbuf.h"
 #include "right_hand.h"
 #include "stats.h"
-#include "twi.h"
 #include "usb.h"
 
 #include <avr/interrupt.h>
 #include <avr/io.h>
+#include <avr/pgmspace.h>
 #include <avr/power.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -36,12 +36,17 @@ usb_putchar(char c, FILE *stream)
     return (int)usb_debug_putchar(c);
 }
 
+static void
+print_firmware_version(void)
+{
+    printf_P(PSTR(NAME_VERSION "\n"));
+}
+
 void
 print_firmware_config(void)
 {
-    printf(NAME_VERSION "\n");
-    printf("config: cpu=%lu rows=%u cols=%u\n",
-           (unsigned long)F_CPU, (unsigned)KB_ROWS, (unsigned)KB_COLS);
+    printf_P(PSTR("config: cpu=%lu rows=%u cols=%u\n"),
+             (unsigned long)F_CPU, (unsigned)KB_ROWS, (unsigned)KB_COLS);
     left_hand_print_config();
     right_hand_print_config();
 }
@@ -83,7 +88,7 @@ main(void)
     _delay_ms(500);
     led_off(LED1 | LED2);
     _delay_ms(500);
-    print_firmware_config();
+    print_firmware_version();
 
     byte_rbuf *ps2buf   = byte_rbuf_make(8);
     kevent_rbuf *mevbuf = kevent_rbuf_make(8);
