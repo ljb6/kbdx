@@ -42,6 +42,34 @@ print_firmware_version(void)
     printf_P(PSTR(NAME_VERSION "\n"));
 }
 
+static void
+print_panic_msg_P(const char *msg)
+{
+    printf_P(PSTR("panic: "));
+    if (msg) {
+        char c;
+        while ((c = (char)pgm_read_byte(msg++)) != '\0')
+            putchar(c);
+    } else {
+        printf_P(PSTR("unknown"));
+    }
+    printf_P(PSTR("\r\n"));
+}
+
+void
+firmware_panic(const char *msg)
+{
+    print_panic_msg_P(msg);
+    for (;;) {
+        led_on(LED1 | LED3);
+        led_off(LED2);
+        _delay_ms(150);
+        led_off(LED1 | LED3);
+        led_on(LED2);
+        _delay_ms(150);
+    }
+}
+
 void
 print_firmware_config(void)
 {
