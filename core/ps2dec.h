@@ -12,10 +12,16 @@ struct ps2dec {
     uint8_t state;
 };
 
+enum ps2dec_result {
+    PS2DEC_MORE,
+    PS2DEC_PACKET,
+    PS2DEC_BAD_PACKET,
+};
+
 void ps2dec_init(struct ps2dec *pd);
 
-/* returns true when a packet completes */
-bool ps2dec_feed(struct ps2dec *pd, uint8_t byte);
+/* Feed one byte and report whether a packet completed. */
+enum ps2dec_result ps2dec_feed(struct ps2dec *pd, uint8_t byte);
 
 /* returns header: buttons + sign bits */
 uint8_t ps2dec_hdr(const struct ps2dec *pd);
