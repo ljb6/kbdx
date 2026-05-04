@@ -1,0 +1,5 @@
+Unless otherwise noted, source code in this repository is licensed under the
+0BSD license in LICENSE.
+
+Files under deps/pjrc/ are derived from PJRC Teensy USB keyboard/debug example
+code and retain the PJRC copyright and permission notice in deps/pjrc/usb.c.

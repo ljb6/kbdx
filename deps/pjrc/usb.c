@@ -37,9 +37,13 @@
  **************************************************************************/
 
 // You can change these to give your code its own name.
-#define STR_MANUFACTURER L"Mass Drop"
-#define STR_PRODUCT      L"ErgoDox db7"
+#ifndef STR_MANUFACTURER
+#define STR_MANUFACTURER L"MfgName"
+#endif
 
+#ifndef STR_PRODUCT
+#define STR_PRODUCT L"Keyboard"
+#endif
 
 // Mac OS-X and Linux automatically load the correct drivers.  On
 // Windows, even though the driver is supplied by Microsoft, an
