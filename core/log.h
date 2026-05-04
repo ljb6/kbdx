@@ -1,5 +1,4 @@
-#ifndef LOG_H
-#define LOG_H
+#pragma once
 
 #include <inttypes.h>
 #include <stdio.h>
@@ -30,23 +29,23 @@
 #define LOG_LEVEL_        LOG_EXPAND(LOG_LEVEL)
 
 #define LOG_MAX_LEN 1024
-#define log_printf(fmt, ...)                                                   \
+#define log_printf(...)                                                        \
     do {                                                                       \
-        (void)printf(fmt, ##__VA_ARGS__);                                      \
+        (void)printf(__VA_ARGS__);                                             \
     } while (0)
 
-#define log_warn(fmt, ...)                                                     \
+#define log_warn(...)                                                          \
     do {                                                                       \
         log_printf(LOG_PREFIX);                                                \
-        log_printf(fmt, ##__VA_ARGS__);                                        \
+        log_printf(__VA_ARGS__);                                               \
         log_printf(LOG_SUFFIX);                                                \
     } while (0)
 
 #if LOG_LEVEL_ >= LOG_LEVEL_DEBUG
-#define log_debug(fmt, ...)                                                    \
+#define log_debug(...)                                                         \
     do {                                                                       \
         log_printf(LOG_PREFIX);                                                \
-        log_printf(fmt, ##__VA_ARGS__);                                        \
+        log_printf(__VA_ARGS__);                                               \
         log_printf(LOG_SUFFIX);                                                \
     } while (0)
 #else
@@ -54,10 +53,10 @@
 #endif
 
 #if LOG_LEVEL_ >= LOG_LEVEL_INFO
-#define log_info(fmt, ...)                                                     \
+#define log_info(...)                                                          \
     do {                                                                       \
         log_printf(LOG_PREFIX);                                                \
-        log_printf(fmt, ##__VA_ARGS__);                                        \
+        log_printf(__VA_ARGS__);                                               \
         log_printf(LOG_SUFFIX);                                                \
     } while (0)
 #else
@@ -69,10 +68,10 @@
  * It indicates a fatal error was detected, but it is a possibly expected error
  * (in contrast to abort below).
  */
-#define log_fatal(fmt, ...)                                                    \
+#define log_fatal(...)                                                         \
     do {                                                                       \
         log_printf(LOG_PREFIX);                                                \
-        log_printf(fmt, ##__VA_ARGS__);                                        \
+        log_printf(__VA_ARGS__);                                               \
         log_printf(LOG_SUFFIX);                                                \
         exit(EXIT_FAILURE);                                                    \
     } while (0)
@@ -80,5 +79,3 @@
 #define log_none(...)                                                          \
     do {                                                                       \
     } while (0)
-
-#endif /* LOG_H */
