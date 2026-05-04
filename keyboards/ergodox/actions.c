@@ -157,6 +157,27 @@ action_mouse_button(struct binder *bnd, bool press, action_arg arg)
 }
 
 void
+action_mouse_decoder_reset(struct binder *bnd, bool press, action_arg arg)
+{
+    (void)bnd;
+    (void)arg;
+    if (!press)
+        return;
+    mouse_reset_decoder();
+    usb_mouse(action_mouse_buttons_current(), 0, 0, 0);
+}
+
+void
+action_print_config(struct binder *bnd, bool press, action_arg arg)
+{
+    (void)bnd;
+    (void)arg;
+    if (!press)
+        return;
+    print_firmware_config();
+}
+
+void
 action_input_source_next(struct binder *bnd, bool press, action_arg arg)
 {
     (void)bnd;

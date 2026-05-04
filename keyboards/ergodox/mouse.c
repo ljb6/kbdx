@@ -27,24 +27,19 @@ mouse_decode_ps2_packet(const struct ps2dec *dec, int8_t *dx, int8_t *dy)
     return true;
 }
 
-static byte_rbuf *g_ps2buf;
 static struct ps2dec *g_ps2dec;
 
 void
-mouse_init(byte_rbuf *ps2buf, struct ps2dec *ps2dec)
+mouse_init(struct ps2dec *ps2dec)
 {
-    g_ps2buf = ps2buf;
     g_ps2dec = ps2dec;
 }
 
 void
-mouse_reset_all(void)
+mouse_reset_decoder(void)
 {
-    if (g_ps2buf)
-        rbuf_clear(g_ps2buf);
     if (g_ps2dec)
         ps2dec_init(g_ps2dec);
-    ps2_reset();
 }
 
 void

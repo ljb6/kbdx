@@ -147,12 +147,14 @@ main(void)
 
     ps2_init(&g_ps2buf);
     ps2dec_init(&g_ps2dec);
-    mouse_init(&g_ps2buf, &g_ps2dec);
-    mouse_reset_all();
+    mouse_init(&g_ps2dec);
+    mouse_reset_decoder();
+    ps2_reset();
 
     ticks last_stats     = 0;
     uint16_t scan_count  = 0;
     uint16_t ps2_packets = 0;
+    uint16_t ps2_bad_packets = 0;
 
     for (;;) {
         /* STEP 1. prepare cycle */
@@ -193,14 +195,23 @@ main(void)
         /* STEP 5. PS/2 feed (e.g., trackpoint) */
         while (ps2_ready()) {
             uint8_t b = ps2_read();
-            if (ps2dec_feed(&g_ps2dec, b)) {
-                ++ps2_packets;
-                int8_t dx = 0;
-                int8_t dy = 0;
-                if (mouse_decode_ps2_packet(&g_ps2dec, &dx, &dy)) {
-                    mouse_usb(action_mouse_buttons_current(), (int8_t)-dx,
-                              (int8_t)-dy);
+            switch (ps2dec_feed(&g_ps2dec, b)) {
+                case PS2DEC_MORE:
+                    break;
+                case PS2DEC_PACKET: {
+                    ++ps2_packets;
+                    int8_t dx = 0;
+                    int8_t dy = 0;
+                    if (mouse_decode_ps2_packet(&g_ps2dec, &dx, &dy)) {
+                        mouse_usb(action_mouse_buttons_current(),
+                                  (int8_t)-dx, (int8_t)-dy);
+                    }
+                    break;
                 }
+                case PS2DEC_BAD_PACKET:
+                    ++ps2_bad_packets;
+                    usb_mouse(action_mouse_buttons_current(), 0, 0, 0);
+                    break;
             }
         }
 
@@ -208,11 +219,12 @@ main(void)
         if ((now - last_stats) >= clock_ticks_per_second()) {
             uint16_t heap       = stats_heap_used_bytes();
             uint16_t stack_free = stats_stack_free_bytes();
-            printf("stats: heap=%uB stack_free=%uB scans=%u ps2_packets=%u\r\n",
-                   heap, stack_free, scan_count, ps2_packets);
-            last_stats  = now;
-            scan_count  = 0;
+            printf("stats: heap=%uB stack_free=%uB scans=%u ps2_packets=%u ps2_bad=%u\r\n",
+                   heap, stack_free, scan_count, ps2_packets, ps2_bad_packets);
+            last_stats = now;
+            scan_count = 0;
             ps2_packets = 0;
+            ps2_bad_packets = 0;
         }
     }
 }
