@@ -33,7 +33,12 @@ SRCS+=		${ROOTDIR}/core/ps2dec.c
 SRCS+=		${ROOTDIR}/core/binder.c
 SRCS+=		${ROOTDIR}/deps/pjrc/usb.c
 
+all: build
+
 build: firmware.hex
+
+test:
+	@${MAKE} -C test test
 
 keyboard.c keyboard.h: keyboard.kbd ${KBDGEN}
 	${KBDGEN} keyboard.kbd
@@ -52,3 +57,5 @@ flash: firmware.hex
 
 clean:
 	rm -rf *.hex *.elf *.o keyboard.c keyboard.h
+
+.PHONY: all build test size flash clean
