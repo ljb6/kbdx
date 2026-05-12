@@ -7,9 +7,8 @@
 #include "led.h"
 #include "left_hand.h"
 #include "matrix.h"
-#include "mouse.h"
+#include "ps2mouse.h"
 #include "ps2.h"
-#include "ps2dec.h"
 #include "rbuf.h"
 #include "right_hand.h"
 #include "stats.h"
@@ -73,10 +72,16 @@ firmware_panic(const char *msg)
 void
 print_firmware_config(void)
 {
+    struct ps2mouse_config mouse_cfg;
+
     printf_P(PSTR("config: cpu=%lu rows=%u cols=%u\n"), (unsigned long)F_CPU,
              (unsigned)KB_ROWS, (unsigned)KB_COLS);
     left_hand_print_config();
     right_hand_print_config();
+    ps2mouse_config(&g_ps2mouse, &mouse_cfg);
+    printf_P(PSTR("mouse: ps2 smoothing=%u deadzone=%d keep=%u out_div=%u\n"),
+             (unsigned)mouse_cfg.smooth_level, (int)mouse_cfg.deadzone,
+             (unsigned)mouse_cfg.keep, (unsigned)mouse_cfg.out_div);
 }
 
 void
@@ -109,7 +114,13 @@ static struct fixed_cstate g_cols = {
             .ncols = KB_COLS,
         },
 };
-static struct ps2dec g_ps2dec;
+
+void
+reset_mouse_transport(void)
+{
+    rbuf_clear(&g_ps2buf);
+    ps2_reset();
+}
 
 int
 main(void)
@@ -146,10 +157,9 @@ main(void)
     (void)matrix_init(&g_matrix, g_matrix_debs, KB_COLS);
 
     ps2_init(&g_ps2buf);
-    ps2dec_init(&g_ps2dec);
-    mouse_init(&g_ps2dec);
-    mouse_reset_decoder();
-    ps2_reset();
+    ps2mouse_init(&g_ps2mouse);
+    ps2mouse_reset(&g_ps2mouse);
+    reset_mouse_transport();
 
     ticks last_stats     = 0;
     uint16_t scan_count  = 0;
@@ -195,20 +205,23 @@ main(void)
         /* STEP 5. PS/2 feed (e.g., trackpoint) */
         while (ps2_ready()) {
             uint8_t b = ps2_read();
-            switch (ps2dec_feed(&g_ps2dec, b)) {
-                case PS2DEC_MORE:
+            switch (ps2mouse_feed(&g_ps2mouse, b)) {
+                case PS2MOUSE_MORE:
                     break;
-                case PS2DEC_PACKET: {
+                case PS2MOUSE_REPORT: {
                     ++ps2_packets;
-                    int8_t dx = 0;
-                    int8_t dy = 0;
-                    if (mouse_decode_ps2_packet(&g_ps2dec, &dx, &dy)) {
-                        mouse_usb(action_mouse_buttons_current(),
-                                  (int8_t)-dx, (int8_t)-dy);
+                    struct ps2mouse_report report;
+                    ps2mouse_report(&g_ps2mouse, &report);
+                    if (report.scroll) {
+                        usb_mouse(action_mouse_buttons_current(), 0, 0,
+                                  report.y);
+                    } else {
+                        usb_mouse(action_mouse_buttons_current(), report.x,
+                                  report.y, 0);
                     }
                     break;
                 }
-                case PS2DEC_BAD_PACKET:
+                case PS2MOUSE_BAD_PACKET:
                     ++ps2_bad_packets;
                     usb_mouse(action_mouse_buttons_current(), 0, 0, 0);
                     break;

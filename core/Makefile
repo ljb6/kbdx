@@ -16,6 +16,7 @@ BINS.test=		${SRCS.test:.c=}
 
 DEPS.matrix=		rbuf.o kevent.o debouncer.o
 DEPS.binder=		rbuf.o kevent.o keymap.o
+DEPS.ps2mouse=		ps2dec.o
 
 DEPS=			$(shell find . -name '*.d')
 DEPS!=			touch version.d && find . -name '*.d'
@@ -53,4 +54,3 @@ _test.o_test:
 		$*.o ${DEPS.$*} ${DEPS.$*_test}
 
 	${CC} ${CFLAGS} -o $@ $< ${DEPS.$*} ${DEPS.$*_test} $*.o
-

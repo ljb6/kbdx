@@ -157,13 +157,34 @@ action_mouse_button(struct binder *bnd, bool press, action_arg arg)
 }
 
 void
-action_mouse_decoder_reset(struct binder *bnd, bool press, action_arg arg)
+action_mouse_more_smooth(struct binder *bnd, bool press, action_arg arg)
 {
     (void)bnd;
     (void)arg;
     if (!press)
         return;
-    mouse_reset_decoder();
+    ps2mouse_smooth(&g_ps2mouse, 1);
+}
+
+void
+action_mouse_less_smooth(struct binder *bnd, bool press, action_arg arg)
+{
+    (void)bnd;
+    (void)arg;
+    if (!press)
+        return;
+    ps2mouse_smooth(&g_ps2mouse, -1);
+}
+
+void
+action_mouse_reset(struct binder *bnd, bool press, action_arg arg)
+{
+    (void)bnd;
+    (void)arg;
+    if (!press)
+        return;
+    ps2mouse_reset(&g_ps2mouse);
+    reset_mouse_transport();
     usb_mouse(action_mouse_buttons_current(), 0, 0, 0);
 }
 
