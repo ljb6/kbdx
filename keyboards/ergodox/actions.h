@@ -10,4 +10,4 @@ extern void action_input_source_next(struct binder *bnd, bool press, action_arg)
 extern void action_input_source_prev(struct binder *bnd, bool press, action_arg);
 extern void action_mac_unicode_hex(struct binder *bnd, bool press, action_arg);
 extern void action_bootloader(struct binder *bnd, bool press, action_arg);
-void apply_intent(struct binder *bnd, const struct intent *in);
+bool apply_intent(struct binder *bnd, const struct intent *in);

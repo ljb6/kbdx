@@ -101,6 +101,7 @@ main(void)
 
     ticks last_stats    = 0;
     uint16_t scan_count = 0;
+    uint16_t ps2_packets = 0;
 
     for (;;) {
         /* STEP 1. prepare cycle */
@@ -123,6 +124,7 @@ main(void)
         binder_update(bnd, mevbuf, intbuf);
 
         /* STEP 4. process intents from binder */
+        bool keyboard_dirty = false;
         while (!intent_rbuf_empty(intbuf)) {
             struct intent in;
             if (!intent_rbuf_pop(intbuf, &in))
@@ -132,13 +134,16 @@ main(void)
                 printf("key %s %u\r\n", in.press ? "down" : "up", in.v.keycode);
             }
 #endif
-            apply_intent(bnd, &in);
+            keyboard_dirty = apply_intent(bnd, &in) || keyboard_dirty;
         }
+        if (keyboard_dirty)
+            usb_keyboard_send();
 
         /* STEP 5. PS/2 feed (e.g., trackpoint) */
         while (ps2_ready()) {
             uint8_t b = ps2_read();
             if (ps2dec_feed(&dec, b)) {
+                ++ps2_packets;
                 int8_t dx = 0;
                 int8_t dy = 0;
                 if (decode_ps2_mouse(&dec, &dx, &dy)) {
@@ -146,16 +151,16 @@ main(void)
                 }
             }
         }
-        usb_keyboard_send();
 
         /* STEP 6. display stats and goto (1) */
         if ((now - last_stats) >= clock_ticks_per_second()) {
             uint16_t heap       = stats_heap_used_bytes();
             uint16_t stack_free = stats_stack_free_bytes();
-            printf("stats: heap=%uB stack_free=%uB scans=%u\r\n", heap,
-                   stack_free, scan_count);
+            printf("stats: heap=%uB stack_free=%uB scans=%u ps2_packets=%u\r\n",
+                   heap, stack_free, scan_count, ps2_packets);
             last_stats = now;
             scan_count = 0;
+            ps2_packets = 0;
         }
     }
 }

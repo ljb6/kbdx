@@ -197,12 +197,13 @@ action_bootloader(struct binder *bnd, bool press, action_arg arg)
     enter_bootloader();
 }
 
-void
+bool
 apply_intent(struct binder *bnd, const struct intent *in)
 {
     if (!in)
-        return;
+        return false;
     bool press = in->press;
+    bool changed = false;
 
     /* WASD-to-mouse hack: pressing WASD nudges the mouse while still acting as
      * keys. */
@@ -232,22 +233,27 @@ apply_intent(struct binder *bnd, const struct intent *in)
     if (in->kind == INTENT_KIND_MOD) {
         uint8_t m = in->v.mods;
         if (press) {
-            keyboard_modifier_keys |= m;
+            uint8_t next = (uint8_t)(keyboard_modifier_keys | m);
+            changed = next != keyboard_modifier_keys;
+            keyboard_modifier_keys = next;
         } else {
-            keyboard_modifier_keys &= (uint8_t)~m;
+            uint8_t next = (uint8_t)(keyboard_modifier_keys & (uint8_t)~m);
+            changed = next != keyboard_modifier_keys;
+            keyboard_modifier_keys = next;
         }
-        return;
+        return changed;
     }
     if (in->kind == INTENT_KIND_KEY) {
         uint8_t key = in->v.keycode;
         if (press) {
             for (uint8_t i = 0; i < 6; ++i) {
                 if (keyboard_keys[i] == key)
-                    return;
+                    return changed;
             }
             for (uint8_t i = 0; i < 6; ++i) {
                 if (keyboard_keys[i] == 0) {
                     keyboard_keys[i] = key;
+                    changed = true;
                     break;
                 }
             }
@@ -255,12 +261,14 @@ apply_intent(struct binder *bnd, const struct intent *in)
             for (uint8_t i = 0; i < 6; ++i) {
                 if (keyboard_keys[i] == key) {
                     keyboard_keys[i] = 0;
+                    changed = true;
                 }
             }
         }
-        return;
+        return changed;
     }
     if (in->kind == INTENT_KIND_ACTION && in->v.action.fn) {
         in->v.action.fn(bnd, press, in->v.action.arg);
     }
+    return changed;
 }
