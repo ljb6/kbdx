@@ -6,6 +6,7 @@ CFLAGS+=	-DLOG_LEVEL=DEBUG
 CFLAGS+=	-I.
 CFLAGS+=	-I../../core
 CFLAGS+=	-I../../deps/pjrc
+AVR_SIZE=	avr-size
 
 SRCS=		main.c
 SRCS+=		actions.c
@@ -31,9 +32,14 @@ SRCS+=		../../deps/pjrc/usb.c
 
 build: firmware.hex
 
-firmware.hex: ${SRCS}
+main.elf: ${SRCS}
 	avr-gcc ${CFLAGS} ${LDFLAGS} -o main.elf ${SRCS}
+
+firmware.hex: main.elf
 	avr-objcopy -O ihex main.elf firmware.hex
+
+size: main.elf
+	@${AVR_SIZE} -A main.elf
 
 flash: firmware.hex
 	teensy_loader_cli -mmcu=atmega32u4 -w firmware.hex

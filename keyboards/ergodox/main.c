@@ -1,6 +1,6 @@
+#include "actions.h"
 #include "binder.h"
 #include "clock.h"
-#include "actions.h"
 #include "ergodox.h"
 #include "info.h"
 #include "kevent.h"
@@ -45,8 +45,8 @@ print_firmware_version(void)
 void
 print_firmware_config(void)
 {
-    printf_P(PSTR("config: cpu=%lu rows=%u cols=%u\n"),
-             (unsigned long)F_CPU, (unsigned)KB_ROWS, (unsigned)KB_COLS);
+    printf_P(PSTR("config: cpu=%lu rows=%u cols=%u\n"), (unsigned long)F_CPU,
+             (unsigned)KB_ROWS, (unsigned)KB_COLS);
     left_hand_print_config();
     right_hand_print_config();
 }
@@ -60,6 +60,27 @@ matrix_scan(struct cstate *cst)
     right_hand_scan(cst);
 }
 
+struct fixed_cstate {
+    struct cstate cst;
+    uint8_t value[KB_COLS];
+};
+
+/* Firmware state preallocated in .bss reduces stack pressure. Use
+ * `make -C keyboards/ergodox size` to inspect the section table and track the
+ * resulting RAM footprint. */
+static byte_rbuf g_ps2buf;
+static uint8_t g_ps2buf_storage[8];
+static kevent_rbuf g_mevbuf;
+static intent_rbuf g_intbuf;
+static struct binder g_bnd;
+static struct debouncer g_matrix_debs[KB_COLS];
+static struct matrix g_matrix;
+static struct fixed_cstate g_cols = {
+    .cst =
+        {
+            .ncols = KB_COLS,
+        },
+};
 static struct ps2dec g_ps2dec;
 
 int
@@ -90,25 +111,19 @@ main(void)
     _delay_ms(500);
     print_firmware_version();
 
-    byte_rbuf *ps2buf   = byte_rbuf_make(8);
-    kevent_rbuf *mevbuf = kevent_rbuf_make(8);
-    intent_rbuf *intbuf = intent_rbuf_make(8);
-    struct matrix *mat  = matrix_make(KB_COLS);
-    struct binder *bnd  = binder_make();
-    struct cstate *cols = cstate_make(KB_COLS);
-    (void)mevbuf;
-    (void)cols;
-    (void)mat;
-    (void)intbuf;
-    (void)bnd;
+    (void)rbuf_init(&g_ps2buf, g_ps2buf_storage, sizeof(g_ps2buf_storage), 1);
+    kevent_rbuf_init(&g_mevbuf);
+    intent_rbuf_init(&g_intbuf);
+    binder_reset(&g_bnd);
+    (void)matrix_init(&g_matrix, g_matrix_debs, KB_COLS);
 
-    ps2_init(ps2buf);
+    ps2_init(&g_ps2buf);
     ps2dec_init(&g_ps2dec);
-    mouse_init(ps2buf, &g_ps2dec);
+    mouse_init(&g_ps2buf, &g_ps2dec);
     mouse_reset_all();
 
-    ticks last_stats    = 0;
-    uint16_t scan_count = 0;
+    ticks last_stats     = 0;
+    uint16_t scan_count  = 0;
     uint16_t ps2_packets = 0;
 
     for (;;) {
@@ -116,33 +131,33 @@ main(void)
         ticks now = clock_read();
         ++scan_count;
 
-        kevent_rbuf_clear(mevbuf);
-        intent_rbuf_clear(intbuf);
+        kevent_rbuf_clear(&g_mevbuf);
+        intent_rbuf_clear(&g_intbuf);
 
         /* STEP 2. scan matrix and debounce */
-        matrix_scan(cols);
+        matrix_scan(&g_cols.cst);
 #ifdef DEBUG_COLS
-        for (uint8_t i = 0; i < cols->ncols; ++i) {
-            printf("col[%u]=0x%02x\r\n", i, cols->value[i]);
+        for (uint8_t i = 0; i < g_cols.cst.ncols; ++i) {
+            printf("col[%u]=0x%02x\r\n", i, g_cols.cst.value[i]);
         }
 #endif
-        matrix_update(mat, cols, KB_COLS, mevbuf);
+        matrix_update(&g_matrix, &g_cols.cst, KB_COLS, &g_mevbuf);
 
         /* STEP 3. update binder with new debounced events */
-        binder_update(bnd, mevbuf, intbuf);
+        binder_update(&g_bnd, &g_mevbuf, &g_intbuf);
 
         /* STEP 4. process intents from binder */
         bool keyboard_dirty = false;
-        while (!intent_rbuf_empty(intbuf)) {
+        while (!intent_rbuf_empty(&g_intbuf)) {
             struct intent in;
-            if (!intent_rbuf_pop(intbuf, &in))
+            if (!intent_rbuf_pop(&g_intbuf, &in))
                 break;
 #ifdef DEBUG_KEYS
             if (in.kind == INTENT_KIND_KEY) {
                 printf("key %s %u\r\n", in.press ? "down" : "up", in.v.keycode);
             }
 #endif
-            keyboard_dirty = apply_intent(bnd, &in) || keyboard_dirty;
+            keyboard_dirty = apply_intent(&g_bnd, &in) || keyboard_dirty;
         }
         if (keyboard_dirty)
             usb_keyboard_send();
@@ -167,8 +182,8 @@ main(void)
             uint16_t stack_free = stats_stack_free_bytes();
             printf("stats: heap=%uB stack_free=%uB scans=%u ps2_packets=%u\r\n",
                    heap, stack_free, scan_count, ps2_packets);
-            last_stats = now;
-            scan_count = 0;
+            last_stats  = now;
+            scan_count  = 0;
             ps2_packets = 0;
         }
     }
