@@ -1,7 +1,7 @@
 #include "actions.h"
 #include "binder.h"
 #include "clock.h"
-#include "ergodox.h"
+#include "keyboard.h"
 #include "info.h"
 #include "kevent.h"
 #include "led.h"

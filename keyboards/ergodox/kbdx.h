@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ergodox.h"
+#include "keyboard.h"
 
 #ifdef __AVR__
 #include <avr/pgmspace.h>
