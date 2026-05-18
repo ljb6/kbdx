@@ -35,6 +35,16 @@ DSOEXT_=	if [ '${UNAME}' = "Darwin" ]; \
 		else echo so; fi
 DSOEXT=		$(shell ${DSOEXT_})
 DSOEXT!=	${DSOEXT_}
+SHARED_=	if [ '${UNAME}' = "Darwin" ]; \
+		then printf '\-dynamiclib'; \
+		else printf '\-shared'; fi
+SHARED=		$(shell ${SHARED_})
+SHARED!=	${SHARED_}
+PICFLAGS_=	if [ '${UNAME}' = "Darwin" ]; \
+		then printf ''; \
+		else printf '\-fPIC'; fi
+PICFLAGS=	$(shell ${PICFLAGS_})
+PICFLAGS!=	${PICFLAGS_}
 
 MCP_DSO=		${BUILD_DIR}/mcp23018-harness.${DSOEXT}
 LEFT_HAND_DSO=		${BUILD_DIR}/left-hand-harness.${DSOEXT}
@@ -95,14 +105,14 @@ ${LEFT_HAND_BINDINGS_C}: ${TWI_MOCK_H} ${FIRMWARE_DIR}/left_hand.h ${FIRMWARE_DI
 	  > "$@"
 
 ${MCP_DSO}: ${MCP_BINDINGS_C} ${TWI_MOCK_C} ${FIRMWARE_DIR}/mcp23018.c ${KEYBOARD_STAMP}
-	${CC} -dynamiclib ${CPPFLAGS} ${LDFLAGS} -o "$@" \
+	${CC} ${SHARED} ${PICFLAGS} ${CPPFLAGS} ${LDFLAGS} -o "$@" \
 	  "${MCP_BINDINGS_C}" \
 	  "${TWI_MOCK_C}" \
 	  "${FIRMWARE_DIR}/mcp23018.c" \
 	  -lchibi-scheme
 
 ${LEFT_HAND_DSO}: ${LEFT_HAND_BINDINGS_C} ${TWI_MOCK_C} ${FIRMWARE_DIR}/left_hand.c ${FIRMWARE_DIR}/mcp23018.c ${KEYBOARD_STAMP}
-	${CC} -dynamiclib ${CPPFLAGS} ${LDFLAGS} -o "$@" \
+	${CC} ${SHARED} ${PICFLAGS} ${CPPFLAGS} ${LDFLAGS} -o "$@" \
 	  "${LEFT_HAND_BINDINGS_C}" \
 	  "${TWI_MOCK_C}" \
 	  "${FIRMWARE_DIR}/left_hand.c" \

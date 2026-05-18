@@ -41,6 +41,11 @@ SHARED_=	if [ '${UNAME}' = "Darwin" ]; \
 		else printf '\-shared'; fi
 SHARED=		$(shell ${SHARED_})
 SHARED!=	${SHARED_}
+PICFLAGS_=	if [ '${UNAME}' = "Darwin" ]; \
+		then printf ''; \
+		else printf '\-fPIC'; fi
+PICFLAGS=	$(shell ${PICFLAGS_})
+PICFLAGS!=	${PICFLAGS_}
 
 
 BINDER_SOURCES= 	${CORE_DIR}/binder.c \
@@ -61,24 +66,32 @@ BINDER_HEADERS=		${CORE_DIR}/rbuf.h \
 			${CURDIR}/helper.h
 
 ${BUILD_DIR}:
-	mkdir -p $@
+	@mkdir -p $@
 
 ${CHIBI_C}: ${BINDER_HEADERS} ${BUILD_DIR}
-	${MOCKOTO} --include-static --mode chibi-c ${BINDER_HEADERS} -- \
+	@printf '[GENERATE] $@... '
+	@${MOCKOTO} --include-static --mode chibi-c ${BINDER_HEADERS} -- \
 		${CPPFLAGS} -resource-dir "${RESOURCE_DIR}" > $@
+	@printf 'done\n'
 
 ${CHIBI_DSO}: ${CHIBI_C}
-	@${CLANG} ${SHARED} ${CPPFLAGS} ${LDFLAGS} -o $@ \
+	@printf '[COMPILE] $@... '
+	@${CLANG} ${SHARED} ${PICFLAGS} ${CPPFLAGS} ${LDFLAGS} -o $@ \
 		${CHIBI_C} ${CURDIR}/helper.c ${BINDER_SOURCES} \
 		-lchibi-scheme
+	@printf 'done\n'
 
 .PHONY: ffi-lib
 ffi-lib: ${CHIBI_DSO}
 
-.PHONY: check
-check: ffi-lib
-	@${MAKE} -C "${BINDER_DIR}" check validate-impl
+.PHONY: test
+test: ffi-lib
+	@${MAKE} -C kbdx/checker test
+	@${MAKE} -C binder test
 
 .PHONY: clean
 clean:
-	rm -rf ${BUILD_DIR}
+	@printf '[CLEAN] ${CURDIR}... '
+	@rm -rf ${BUILD_DIR}
+	@printf 'done\n'
+
