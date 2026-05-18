@@ -5,5 +5,7 @@
 *.elf
 *.d
 *.log
+deps/local/
+build/
 keyboards/*/keyboard.c
 keyboards/*/keyboard.h
