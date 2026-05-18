@@ -7,8 +7,6 @@ TMC_DIR=	tmc
 
 CHIBI_MODDIR=	${PREFIX}/share/chibi
 TMC_TOP_FILES=	${TMC_DIR}/tmc.sld ${TMC_DIR}/tmc.scm
-TMC_LIB_FILES!=	find ${TMC_DIR}/tmc -type f \
-		\( -name '*.scm' -o -name '*.sld' \) | sort
 
 .PHONY: all install-chibi install-mockoto install-tmc clean
 all: install-chibi install-mockoto install-tmc
@@ -25,7 +23,8 @@ install-mockoto:
 install-tmc:
 	mkdir -p "${CHIBI_MODDIR}/tmc"
 	install -m 644 ${TMC_TOP_FILES} "${CHIBI_MODDIR}"
-	install -m 644 ${TMC_LIB_FILES} "${CHIBI_MODDIR}/tmc"
+	find ${TMC_DIR}/tmc -type f \( -name '*.scm' -o -name '*.sld' \) \
+		-exec install -m 644 {} "${CHIBI_MODDIR}/tmc" \;
 
 clean:
 	rm -rf "${PREFIX}"
