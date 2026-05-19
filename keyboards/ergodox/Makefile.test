@@ -1,0 +1,44 @@
+MKFILE=Makefile.test
+include ../../common.mk
+
+CFLAGS+=		-I.
+CFLAGS+=		-I${COREDIR}
+CFLAGS+=		-Imock/include
+CFLAGS.ffi+=		-I${COREDIR}
+CFLAGS.ffi+=		-Imock/include
+
+SRCS.test=		$(wildcard *_test.c)
+SRCS.test!=		ls *_test.c
+BINS.test=		${SRCS.test:S/.c//}
+BINS.test=		${SRCS.test:.c=}
+
+SCMS.test=		$(wildcard *_test.scm)
+SCMS.test!=		ls *_test.scm
+LIBS.test=		${SCMS.test:S/_test.scm/_ffi.${SOEXT}/}
+LIBS.test=		${SCMS.test:_test.scm=_ffi.${SOEXT}}
+LOGS.test=		${SCMS.test:S/.scm/.log/}
+LOGS.test=		${SCMS.test:.scm=.log}
+
+DEPS.mcp23018_ffi=	mcp23018.o twi_mock.o
+HDRS.mcp23018_ffi=	twi_mock.h
+DEPS.left_hand_ffi=	left_hand.o twi_mock.o mcp23018.o
+HDRS.left_hand_ffi=	twi_mock.h mcp23018.h
+
+test: keyboard.h ${BINS.test} ${LIBS.test} ${LOGS.test}
+clean:
+	@rm -rf *.o *.dylib *.so ${BINS.test} *_ffi.c *_mock.c *_mock.h *.log
+	@rm -rf *.gcno *.gcda *.gcov *.d
+	@printf 'done'
+
+keyboard.h: ${KBDGEN}
+keyboard.h keyboard.c: keyboard.kbd
+	@printf '   KBDGEN\t$@...'
+	@${MAKE} -sf Makefile.firmware $@
+	@printf 'done\n'
+
+.SUFFIXES: _test.log
+_test.scm_test.log:
+	@lib="$*_ffi.${SOEXT}"
+	@printf "     TEST\t%s... " "$<"
+	@${SCHEME} $< $*_ffi.${SOEXT} > $@
+	@printf 'done\n'

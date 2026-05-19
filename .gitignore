@@ -1,4 +1,9 @@
 *_test
+*_ffi.c
+*_mock.c
+*_mock.h
+*_ffi.dylib
+*_ffi.so
 .build
 *.o
 *.hex

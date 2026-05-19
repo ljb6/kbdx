@@ -5,12 +5,12 @@
         (tmc)
         (tmc report))
 
-(load "./twi/model.scm")
+(load "models/twi.scm")
 
 (define (load-harness-lib!)
   (let ((args (command-line)))
     (when (< (length args) 2)
-      (error "usage: mcp23018-test.scm <ffi-dylib>"))
+      (error "usage: mcp23018_test.scm <ffi-dylib>"))
     (load (cadr args))))
 
 (define (model-read-nack)
@@ -88,32 +88,32 @@
          (ASSERT (= rc #x44) 'init-fourth-fails)
          (ASSERT (= (length (twi-model-log)) 20) 'init-fourth-log-len))
         (else
-         (ASSERT (= rc 0) 'init-success)
-         (assert-log
-           '((twi_start)
-             (twi_write 64)
-             (twi_write 10)
-             (twi_write 0)
-             (twi_write 0)
-             (twi_stop)
-             (twi_start)
-             (twi_write 64)
-             (twi_write 0)
-             (twi_write 128)
-             (twi_write 255)
-             (twi_stop)
-             (twi_start)
-             (twi_write 64)
-             (twi_write 12)
-             (twi_write 128)
-             (twi_write 255)
-             (twi_stop)
-             (twi_start)
-             (twi_write 64)
-             (twi_write 20)
-             (twi_write 255)
-             (twi_write 255)
-             (twi_stop))))))
+          (ASSERT (= rc 0) 'init-success)
+          (assert-log
+            '((twi_start)
+              (twi_write 64)
+              (twi_write 10)
+              (twi_write 0)
+              (twi_write 0)
+              (twi_stop)
+              (twi_start)
+              (twi_write 64)
+              (twi_write 0)
+              (twi_write 128)
+              (twi_write 255)
+              (twi_stop)
+              (twi_start)
+              (twi_write 64)
+              (twi_write 12)
+              (twi_write 128)
+              (twi_write 255)
+              (twi_stop)
+              (twi_start)
+              (twi_write 64)
+              (twi_write 20)
+              (twi_write 255)
+              (twi_write 255)
+              (twi_stop))))))
     #t))
 
 (define (run-read-test)
@@ -153,30 +153,30 @@
              (twi_read_nack 90)
              (twi_stop))))
         (else
-         (ASSERT (= rc 0) 'read-success)
-         (ASSERT (= rows-value #xA5) 'read-value)
-         (assert-log
-           '((twi_start)
-             (twi_write 64)
-             (twi_write 18)
-             (twi_write 247)
-             (twi_start)
-             (twi_write 65)
-             (twi_read_nack 165)
-             (twi_stop))))))
+          (ASSERT (= rc 0) 'read-success)
+          (ASSERT (= rows-value #xA5) 'read-value)
+          (assert-log
+            '((twi_start)
+              (twi_write 64)
+              (twi_write 18)
+              (twi_write 247)
+              (twi_start)
+              (twi_write 65)
+              (twi_read_nack 165)
+              (twi_stop))))))
     #t))
 
 (load-harness-lib!)
 
 (test-begin "mcp23018")
 (test-assert "mcp23018 init drives expected TWI transaction semantics"
-  (begin
-    (EXPLORE
-      (SPAWN run-init-test))
-    #t))
+             (begin
+               (EXPLORE
+                 (SPAWN run-init-test))
+               #t))
 (test-assert "mcp23018 read-column drives expected TWI transaction semantics"
-  (begin
-    (EXPLORE
-      (SPAWN run-read-test))
-    #t))
+             (begin
+               (EXPLORE
+                 (SPAWN run-read-test))
+               #t))
 (test-end "mcp23018")

@@ -5,7 +5,7 @@
         (tmc)
         (tmc report))
 
-(load "./twi/model.scm")
+(load "models/twi.scm")
 
 (define (load-harness-lib!)
   (let ((args (command-line)))
@@ -109,10 +109,10 @@
          (ASSERT (not (left_hand_ready)) 'init-fourth-not-ready)
          (ASSERT (= (length (twi-model-log)) 21) 'init-fourth-log-len))
         (else
-         (ASSERT (= rc 0) 'init-success)
-         (ASSERT (left_hand_ready) 'init-ready)
-         (ASSERT (equal? (car (twi-model-log)) '(twi_init)) 'init-calls-twi-init)
-         (ASSERT (= (length (twi-model-log)) 25) 'init-success-log-len))))
+          (ASSERT (= rc 0) 'init-success)
+          (ASSERT (left_hand_ready) 'init-ready)
+          (ASSERT (equal? (car (twi-model-log)) '(twi_init)) 'init-calls-twi-init)
+          (ASSERT (= (length (twi-model-log)) 25) 'init-success-log-len))))
     #t))
 
 (define (run-left-hand-read-test)
@@ -131,42 +131,42 @@
              (ASSERT (= (left_hand_read_col 7) #xFF) 'bad-col-value)
              (ASSERT (= (length (twi-model-log)) 25) 'bad-col-no-extra-log))
             (else
-             (twi-model-reset!)
-             (push-statuses! 0 0 0 (if (eq? scenario 'drive) #x44 0) 0 0)
-             (twi-model-push-read-byte! (if (eq? scenario 'read) #x5A #xA5))
-             (twi-model-push-status! (if (eq? scenario 'read) #x55 0))
-             (let ((value (left_hand_read_col 3)))
-               (cond
-                 ((eq? scenario 'drive)
-                  (ASSERT (= value #xFF) 'drive-fails)
-                  (assert-log
-                    '((twi_start)
-                      (twi_write 64)
-                      (twi_write 18)
-                      (twi_write 247)
-                      (twi_stop))))
-                 ((eq? scenario 'read)
-                  (ASSERT (= value #xFF) 'read-fails)
-                  (assert-log
-                    '((twi_start)
-                      (twi_write 64)
-                      (twi_write 18)
-                      (twi_write 247)
-                      (twi_start)
-                      (twi_write 65)
-                      (twi_read_nack 90)
-                      (twi_stop))))
-                 (else
-                  (ASSERT (= value #xA5) 'read-success)
-                 (assert-log
-                    '((twi_start)
-                      (twi_write 64)
-                      (twi_write 18)
-                      (twi_write 247)
-                      (twi_start)
-                      (twi_write 65)
-                      (twi_read_nack 165)
-                      (twi_stop))))))))))
+              (twi-model-reset!)
+              (push-statuses! 0 0 0 (if (eq? scenario 'drive) #x44 0) 0 0)
+              (twi-model-push-read-byte! (if (eq? scenario 'read) #x5A #xA5))
+              (twi-model-push-status! (if (eq? scenario 'read) #x55 0))
+              (let ((value (left_hand_read_col 3)))
+                (cond
+                  ((eq? scenario 'drive)
+                   (ASSERT (= value #xFF) 'drive-fails)
+                   (assert-log
+                     '((twi_start)
+                       (twi_write 64)
+                       (twi_write 18)
+                       (twi_write 247)
+                       (twi_stop))))
+                  ((eq? scenario 'read)
+                   (ASSERT (= value #xFF) 'read-fails)
+                   (assert-log
+                     '((twi_start)
+                       (twi_write 64)
+                       (twi_write 18)
+                       (twi_write 247)
+                       (twi_start)
+                       (twi_write 65)
+                       (twi_read_nack 90)
+                       (twi_stop))))
+                  (else
+                    (ASSERT (= value #xA5) 'read-success)
+                    (assert-log
+                      '((twi_start)
+                        (twi_write 64)
+                        (twi_write 18)
+                        (twi_write 247)
+                        (twi_start)
+                        (twi_write 65)
+                        (twi_read_nack 165)
+                        (twi_stop))))))))))
     #t))
 
 (define (run-left-hand-release-test)
@@ -179,47 +179,47 @@
        (ASSERT (= (left_hand_release) 0) 'release-not-ready)
        (assert-log '()))
       (else
-       (prepare-left-hand!)
-       (twi-model-reset!)
-       (push-statuses! 0 0 0 (if (eq? scenario 'write-fails) #x66 0))
-       (let ((rc (left_hand_release)))
-         (cond
-           ((eq? scenario 'write-fails)
-            (ASSERT (= rc #xFF) 'release-fails)
-            (ASSERT (left_hand_ready) 'release-stays-ready)
-            (assert-log
-              '((twi_start)
-                (twi_write 64)
-                (twi_write 18)
-                (twi_write 255)
-                (twi_stop))))
-           (else
-            (ASSERT (= rc 0) 'release-success)
-            (ASSERT (not (left_hand_ready)) 'release-clears-ready)
-            (assert-log
-              '((twi_start)
-                (twi_write 64)
-                (twi_write 18)
-                (twi_write 255)
-                (twi_stop))))))))
+        (prepare-left-hand!)
+        (twi-model-reset!)
+        (push-statuses! 0 0 0 (if (eq? scenario 'write-fails) #x66 0))
+        (let ((rc (left_hand_release)))
+          (cond
+            ((eq? scenario 'write-fails)
+             (ASSERT (= rc #xFF) 'release-fails)
+             (ASSERT (left_hand_ready) 'release-stays-ready)
+             (assert-log
+               '((twi_start)
+                 (twi_write 64)
+                 (twi_write 18)
+                 (twi_write 255)
+                 (twi_stop))))
+            (else
+              (ASSERT (= rc 0) 'release-success)
+              (ASSERT (not (left_hand_ready)) 'release-clears-ready)
+              (assert-log
+                '((twi_start)
+                  (twi_write 64)
+                  (twi_write 18)
+                  (twi_write 255)
+                  (twi_stop))))))))
     #t))
 
 (load-harness-lib!)
 
 (test-begin "left-hand")
 (test-assert "left_hand init drives expected TWI transaction semantics"
-  (begin
-    (EXPLORE
-      (SPAWN (run-left-hand-init-test)))
-    #t))
+             (begin
+               (EXPLORE
+                 (SPAWN (run-left-hand-init-test)))
+               #t))
 (test-assert "left_hand read-column drives expected TWI transaction semantics"
-  (begin
-    (EXPLORE
-      (SPAWN (run-left-hand-read-test)))
-    #t))
+             (begin
+               (EXPLORE
+                 (SPAWN (run-left-hand-read-test)))
+               #t))
 (test-assert "left_hand release drives expected TWI transaction semantics"
-  (begin
-    (EXPLORE
-      (SPAWN (run-left-hand-release-test)))
-    #t))
+             (begin
+               (EXPLORE
+                 (SPAWN (run-left-hand-release-test)))
+               #t))
 (test-end "left-hand")

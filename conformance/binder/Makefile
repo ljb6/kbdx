@@ -12,7 +12,7 @@ DSOEXT_=	if [ '${UNAME}' = "Darwin" ]; \
 		else echo so; fi
 DSOEXT=		$(shell ${DSOEXT_})
 DSOEXT!=	${DSOEXT_}
-LIB=		${CURDIR}/../build/core-binder.${DSOEXT}
+LIB=		${CURDIR}/../binder_ffi.${DSOEXT}
 
 .PHONY: testcheck validate-impl validate-model
 test: validate-model validate-impl check

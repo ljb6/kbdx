@@ -1,0 +1,9 @@
+test:
+	@${MAKE} -C core test
+	@${MAKE} -C keyboards test
+	@${MAKE} -C conformance test
+
+clean:
+	@${MAKE} -C core clean
+	@${MAKE} -C keyboards clean
+	@${MAKE} -C conformance clean
