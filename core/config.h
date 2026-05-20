@@ -5,7 +5,7 @@
 #endif
 
 #ifndef INTENT_RBUF_LEN
-#define INTENT_RBUF_LEN 32
+#define INTENT_RBUF_LEN 8
 #endif
 #ifndef KEVENT_RBUF_LEN
 #define KEVENT_RBUF_LEN 8
