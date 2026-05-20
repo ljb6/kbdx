@@ -110,8 +110,12 @@ binder_update(struct binder *bnd, kevent_rbuf *kevs, intent_rbuf *out)
         if (press) {
             if (!resolve_binding(bnd, kidx, &b))
                 b = (struct binding){0};
+#if BINDING_NAMES
             log_debug("[  BIND] %u:%u -> %s", kidx_col(kidx), kidx_row(kidx),
                       b.name);
+#else
+            log_debug("[  BIND] %u:%u", kidx_col(kidx), kidx_row(kidx));
+#endif
 
             bnd->bindings[kidx] = b;
             if (b.kind == BINDING_INTERNAL) {

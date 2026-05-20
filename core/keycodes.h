@@ -4,6 +4,10 @@
 
 #include <stdint.h>
 
+#ifndef BINDING_NAMES
+#define BINDING_NAMES 1
+#endif
+
 /* Binding types and USB HID key/mod/action definitions used across the
  * firmware. */
 enum binding_kind {
@@ -16,7 +20,9 @@ enum binding_kind {
 
 struct binding {
     enum binding_kind kind;
+#if BINDING_NAMES
     const char *name;
+#endif
     union {
         uint8_t keycode;
         uint8_t mods;
@@ -123,19 +129,27 @@ enum modifier_bits {
 };
 
 /* Binding helpers for keymaps/binder */
+#if BINDING_NAMES
+#define BINDING_NAME_INIT(value) .name = value,
+#else
+#define BINDING_NAME_INIT(value)
+#endif
+
 #define BIND_NONE                                                              \
-    ((struct binding){.kind = BINDING_NONE, .name = NULL, .v = {0}})
+    ((struct binding){.kind = BINDING_NONE, BINDING_NAME_INIT(NULL) .v = {0}})
 #define BIND_KEYCODE(code)                                                     \
-    ((struct binding){.kind = BINDING_KEY, .name = #code, .v.keycode = code})
+    ((struct binding){                                                         \
+        .kind = BINDING_KEY, BINDING_NAME_INIT(#code) .v.keycode = code})
 #define BIND_MOD(bits)                                                         \
-    ((struct binding){.kind = BINDING_MOD, .name = #bits, .v.mods = bits})
+    ((struct binding){                                                         \
+        .kind = BINDING_MOD, BINDING_NAME_INIT(#bits) .v.mods = bits})
 #define BIND_ACTION(func, argval)                                              \
     ((struct binding){                                                         \
         .kind     = BINDING_ACTION,                                            \
-        .name     = #func,                                                     \
+        BINDING_NAME_INIT(#func)                                               \
         .v.action = {.fn = (func), .arg = (action_arg){.u16 = argval}}})
 #define BIND_INTERNAL(func, argval)                                            \
     ((struct binding){                                                         \
         .kind     = BINDING_INTERNAL,                                          \
-        .name     = #func,                                                     \
+        BINDING_NAME_INIT(#func)                                               \
         .v.action = {.fn = (func), .arg = (action_arg){.u16 = argval}}})
