@@ -17,6 +17,7 @@ Generic reusable unit tests stay in `core/`.
 - `Makefile` is the top-level entrypoint.
 - `Makefile.firmware` builds the AVR firmware.
 - `Makefile.test` builds and runs Ergodox host-side tests.
+- `keyboard.kbd` is the keymap input consumed by `./kbdx`.
 - `mcp23018_test.scm` exercises real `mcp23018.c` through Mockoto `twi` mocks
   and chibi-c bindings.
 - `left_hand_test.scm` exercises real `left_hand.c` and `mcp23018.c` through
@@ -32,10 +33,24 @@ Generated host-side test artifacts are written in this directory, for example:
 
 ## Common Commands
 
-Build firmware:
+Check, generate, and inspect the Ergodox keymap through the public CLI:
+
+```sh
+./kbdx keyboards/ergodox/keyboard.kbd --check
+./kbdx keyboards/ergodox/keyboard.kbd --generate
+./kbdx keyboards/ergodox/keyboard.kbd --info
+```
+
+Build firmware through the keyboard Makefile:
 
 ```sh
 make -C keyboards/ergodox build
+```
+
+or through `./kbdx`, which generates first:
+
+```sh
+./kbdx keyboards/ergodox/keyboard.kbd --build
 ```
 
 Run Ergodox host-side tests:

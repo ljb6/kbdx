@@ -1,0 +1,221 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=$(CDPATH= cd "$(dirname "$0")" && pwd)
+local_chibi="${root}/deps/local/bin/chibi-scheme"
+kbdx_cli="${root}/tools/cli/kbdx.scm"
+source_modules="${root}/tools/lib"
+
+die() {
+	printf '%s\n' "kbdx: $*" >&2
+	exit 1
+}
+
+print_help() {
+	cat <<'EOF'
+Usage:
+  kbdx --version
+  kbdx --list-bindings
+  kbdx --list-keys
+  kbdx --list-modifiers
+  kbdx INPUT.kbd --list
+  kbdx INPUT.kbd --list-bindings
+  kbdx INPUT.kbd --list-aliases
+  kbdx INPUT.kbd --check
+  kbdx INPUT.kbd --format
+  kbdx INPUT.kbd --indent
+  kbdx INPUT.kbd --generate
+  kbdx INPUT.kbd --info
+  kbdx INPUT.kbd --build
+  kbdx INPUT.kbd --flash
+  kbdx INPUT.kbd --clean
+
+INPUT.kbd must be a path to a .kbd file:
+  kbdx path/to/keyboard.kbd --generate
+
+Without INPUT.kbd, only global commands are valid.
+EOF
+}
+
+print_version() {
+	local line version
+
+	[[ -f "${root}/.versionize.sh" ]] || die "versionize script not found"
+	line=$(cd "${root}" && sh ./.versionize.sh)
+	version=${line%% *}
+	[[ -n "${version}" ]] || die "version unavailable"
+	printf 'kbdx %s\n' "${version}"
+}
+
+if [[ "$#" -eq 1 && ( "$1" == "--version" || "$1" == "-V" ) ]]; then
+	print_version
+	exit 0
+fi
+
+if [[ -x "${local_chibi}" ]]; then
+	chibi=("${local_chibi}" -xscheme.base -I "${source_modules}" -I . "${kbdx_cli}")
+elif command -v chibi-scheme >/dev/null 2>&1; then
+	chibi=(chibi-scheme -xscheme.base -I "${source_modules}" -I . "${kbdx_cli}")
+else
+	printf '%s\n' "kbdx: chibi-scheme not found. Run 'make -C tools' first." >&2
+	exit 127
+fi
+
+run_kbdx_cli() {
+	"${chibi[@]}" "$@"
+}
+
+exec_kbdx_cli() {
+	exec "${chibi[@]}" "$@"
+}
+
+config=
+input_file=
+generate=0
+check=0
+format=0
+indent=0
+info=0
+build=0
+flash=0
+clean=0
+project_mode=0
+generator_args=()
+positionals=()
+
+for arg in "$@"; do
+	case "${arg}" in
+	--configs|--generate-keymap|--generate-config)
+		die "unknown project command: ${arg}"
+		;;
+	--generate)
+		generate=1
+		project_mode=1
+		;;
+	--check)
+		check=1
+		project_mode=1
+		;;
+	--format)
+		format=1
+		project_mode=1
+		;;
+	--indent)
+		indent=1
+		project_mode=1
+		;;
+	--info)
+		info=1
+		project_mode=1
+		;;
+	--build)
+		build=1
+		project_mode=1
+		;;
+	--flash)
+		flash=1
+		project_mode=1
+		;;
+	--clean)
+		clean=1
+		project_mode=1
+		;;
+	--help|-h)
+		print_help
+		exit 0
+		;;
+	--version|-V)
+		print_version
+		exit 0
+		;;
+	*)
+		positionals+=("${arg}")
+		;;
+	esac
+done
+
+if [[ "${project_mode}" -eq 0 ]]; then
+	if [[ "${#positionals[@]}" -ge 1 && "${positionals[0]}" != --* ]]; then
+		project_mode=1
+	else
+		exec_kbdx_cli "$@"
+	fi
+fi
+
+if [[ "${#positionals[@]}" -gt 0 && "${positionals[0]}" == *.kbd ]]; then
+	input_file=${positionals[0]}
+	positionals=("${positionals[@]:1}")
+fi
+
+if [[ -z "${input_file}" ]]; then
+	[[ "${#positionals[@]}" -eq 0 ]] || die "expected INPUT.kbd as a path to a .kbd file"
+fi
+
+if [[ "${#positionals[@]}" -gt 0 ]]; then
+	generator_args=("${positionals[@]}")
+fi
+
+if [[ -n "${input_file}" ]]; then
+	case "${input_file}" in
+	/*)
+		input_path=${input_file}
+		;;
+	*)
+		input_path=$(cd "$(dirname "${input_file}")" && pwd)/$(basename "${input_file}")
+		;;
+	esac
+	[[ -f "${input_path}" ]] || die "unknown keymap file: ${input_file}"
+	keyboard_dir=$(dirname "${input_path}")
+	input=$(basename "${input_path}")
+	config=${input%.kbd}
+else
+	die "missing INPUT.kbd"
+fi
+
+if [[ "${check}" -eq 1 ]]; then
+	(cd "${keyboard_dir}" && run_kbdx_cli "${input}" --check)
+fi
+
+if [[ "${format}" -eq 1 ]]; then
+	(cd "${keyboard_dir}" && run_kbdx_cli "${input}" --format)
+fi
+
+if [[ "${indent}" -eq 1 ]]; then
+	(cd "${keyboard_dir}" && run_kbdx_cli "${input}" --indent)
+fi
+
+if [[ "${check}" -eq 0 && "${format}" -eq 0 && "${indent}" -eq 0 && "${generate}" -eq 0 && "${info}" -eq 0 && "${build}" -eq 0 && "${flash}" -eq 0 && "${clean}" -eq 0 && "${#generator_args[@]}" -eq 0 ]]; then
+	print_help
+	exit 1
+fi
+
+if [[ "${generate}" -eq 1 || "${build}" -eq 1 || "${flash}" -eq 1 || "${#generator_args[@]}" -gt 0 ]]; then
+	kbdx_cli_args=("${input}")
+	if [[ "${generate}" -eq 1 || "${build}" -eq 1 || "${flash}" -eq 1 ]]; then
+		kbdx_cli_args+=(--generate)
+	fi
+	if [[ "${#generator_args[@]}" -gt 0 ]]; then
+		kbdx_cli_args+=("${generator_args[@]}")
+	fi
+	(cd "${keyboard_dir}" && run_kbdx_cli "${kbdx_cli_args[@]}")
+fi
+
+if [[ "${info}" -eq 1 ]]; then
+	[[ -f "${keyboard_dir}/Makefile" ]] || die "--info requires a keyboard directory with a Makefile"
+	"${MAKE:-make}" -C "${keyboard_dir}" KBD_KEYMAP="${config}" info
+fi
+
+if [[ "${build}" -eq 1 ]]; then
+	[[ -f "${keyboard_dir}/Makefile" ]] || die "--build requires a keyboard directory with a Makefile"
+	"${MAKE:-make}" -C "${keyboard_dir}" KBD_KEYMAP="${config}" build
+fi
+
+if [[ "${flash}" -eq 1 ]]; then
+	[[ -f "${keyboard_dir}/Makefile" ]] || die "--flash requires a keyboard directory with a Makefile"
+	"${MAKE:-make}" -C "${keyboard_dir}" KBD_KEYMAP="${config}" flash
+fi
+
+if [[ "${clean}" -eq 1 ]]; then
+	[[ -f "${keyboard_dir}/Makefile" ]] || die "--clean requires a keyboard directory with a Makefile"
+	"${MAKE:-make}" -C "${keyboard_dir}" KBD_KEYMAP="${config}" clean
+fi

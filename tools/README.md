@@ -1,28 +1,93 @@
-# kbdgen
+# kbdx
 
-Generate keyboard source/config files from a small Scheme DSL.
+Coordinate keyboard keymaps: validate, format, list bindings, generate source
+files, and delegate firmware commands.
 
 ## Requirements
-- `chibi-scheme`
+- `make`
+
+Run `make -C tools` from the repository root to build local Chibi, install the
+`(kbdx ...)` Scheme libraries into `deps/local/share/chibi`, and create the
+root `./kbdx` wrapper.
+
+Listing, checking, formatting, and generation use the local Chibi runtime.
+Firmware commands such as `--build` and `--flash` also require the keyboard's
+firmware toolchain.
+
+## Source Layout
+
+- `tools/cli/` contains command entrypoints, including the root wrapper source
+  and the Scheme CLI driver.
+- `tools/lib/` contains reusable `(kbdx ...)` Scheme libraries installed into
+  Chibi's module path.
+- `tools/examples/` contains example keymap inputs.
 
 ## Usage
-- Show command-line help:
-  - `chibi-scheme -I tools/kbdgen tools/kbdgen/kbdgen.scm --help`
-- Generate `<input-basename>.c` and `<input-basename>.h` in the current directory:
-  - `chibi-scheme -I tools/kbdgen -I path/to/keyboard-dir tools/kbdgen/kbdgen.scm path/to/keyboard.kbd`
-- List binding forms and aliases:
-  - `chibi-scheme -I tools/kbdgen tools/kbdgen/kbdgen.scm --list`
-- List binding forms and their accepted key/modifier arguments:
-  - `chibi-scheme -I tools/kbdgen tools/kbdgen/kbdgen.scm --list-bindings`
-- List string aliases:
-  - `chibi-scheme -I tools/kbdgen tools/kbdgen/kbdgen.scm --list-aliases`
-- List only key names or modifier names:
-  - `chibi-scheme -I tools/kbdgen tools/kbdgen/kbdgen.scm --list-keys`
-  - `chibi-scheme -I tools/kbdgen tools/kbdgen/kbdgen.scm --list-modifiers`
-- List the same information after loading a keyboard file, including aliases
-  registered by that file:
-  - `chibi-scheme -I tools/kbdgen -I path/to/keyboard-dir tools/kbdgen/kbdgen.scm --input path/to/keyboard.kbd --list`
-  - `chibi-scheme -I tools/kbdgen -I path/to/keyboard-dir tools/kbdgen/kbdgen.scm path/to/keyboard.kbd --list`
+- Global commands:
+  - `./kbdx --help`
+  - `./kbdx --version`
+  - `./kbdx --list`
+  - `./kbdx --list-bindings`
+  - `./kbdx --list-aliases`
+  - `./kbdx --list-keys`
+  - `./kbdx --list-modifiers`
+- List binding forms and aliases after loading a keyboard keymap:
+  - `./kbdx path/to/keyboard.kbd --list`
+- List string aliases after loading a keyboard keymap:
+  - `./kbdx path/to/keyboard.kbd --list-aliases`
+- Check a keyboard keymap without writing generated files:
+  - `./kbdx path/to/keyboard.kbd --check`
+- Format template-backed layout strings in place:
+  - `./kbdx path/to/keyboard.kbd --format`
+- Pretty-print the whole Scheme keymap file in place:
+  - `./kbdx path/to/keyboard.kbd --indent`
+- Generate outputs for a keyboard keymap:
+  - `./kbdx path/to/keyboard.kbd --generate`
+- Query, build, flash, or clean firmware for a keyboard keymap:
+  - `./kbdx path/to/keyboard.kbd --info`
+  - `./kbdx path/to/keyboard.kbd --build`
+  - `./kbdx path/to/keyboard.kbd --build --flash`
+  - `./kbdx path/to/keyboard.kbd --clean`
+
+## Keyboard Makefile interface
+
+When `./kbdx` receives a build-related command, it delegates to the selected
+keyboard directory's `Makefile`. Keyboard Makefiles should expose these targets:
+
+```
+build
+flash
+info
+clean
+```
+
+The selected keymap is passed as `KBD_KEYMAP`, without the `.kbd` suffix:
+
+```
+make -C path/to/keyboard KBD_KEYMAP=KEYMAP build
+make -C path/to/keyboard KBD_KEYMAP=KEYMAP flash
+make -C path/to/keyboard KBD_KEYMAP=KEYMAP info
+make -C path/to/keyboard KBD_KEYMAP=KEYMAP clean
+```
+
+`./kbdx INPUT.kbd --build` and `./kbdx INPUT.kbd --flash` run `--generate`
+before calling the Makefile target. `--info` is intentionally keyboard-defined;
+for example, a keyboard may report firmware size, pin assignments, or other
+implementation-specific details.
+
+## Shared Makefiles
+
+Every first-party Makefile includes both shared files:
+
+```
+include path/to/common.mk
+include path/to/testing.mk
+```
+
+`common.mk` defines project paths, local tool paths, platform variables,
+`KBDX`, `SCHEME`, and generated dependency-file inclusion. `testing.mk`
+defines C build flags, Mockoto/FFI flags, and suffix rules used by tests and
+host-side helper builds.
 
 ## DSL sketch
 
@@ -33,6 +98,8 @@ Top-level form:
         (kbdx generator))
 
 (keyboard
+  (keymap-c "keyboard.c")
+  (config-h "keyboard.h")
   (layer base
     ((0 0) => (KEY A))
     ((1 0) => (TOGGLE fn))
@@ -42,6 +109,8 @@ Top-level form:
 
 The input must import `(kbdx generator)` and evaluate one top-level
 `(keyboard ...)` form.
+`(keymap-c "path.c")` and `(config-h "path.h")` are optional. When omitted,
+`--generate` defaults to `<input-basename>.c` and `<input-basename>.h`.
 Modifiers must use the core-supported names: `CTRL`, `SHIFT`, `ALT`, `SUPER`,
 `RIGHT_ALT`.
 Keys inside `(KEY ...)` must use bare names such as `A`, `F1`, or
@@ -99,8 +168,8 @@ keyboard file:
         (kbdx generator)
         (kbdx layout))
 
-(define my-template
-"┌──┐
+(define my-template "
+┌──┐
 │AA│
 └──┘")
 
@@ -108,8 +177,8 @@ keyboard file:
 (define my-layer (layout-parser my-template my-mapping))
 
 (keyboard
-  (my-layer base
-"┌──┐
+  (my-layer base "
+┌──┐
 │ /│
 └──┘"))
 ```
@@ -120,10 +189,12 @@ stones exactly. Text inside slot positions is read as alias text;
 spaces inside slots are padding, not `KEY_SPACE`. Import `(kbdx aliases short)`
 to use `SPC`, or import `(kbdx aliases symbols)` to use `⎵`.
 
-If a slot appears more than once, the layout may define an alias in any one
-occurrence, or multiple occurrences with the same alias. Conflicting aliases
-abort generation. Escaped `\\` and `\"` aliases consume two visual positions so
-source diagrams stay aligned.
+If a slot appears more than once, the layout may define an alias in one
+occurrence, or in multiple occurrences with the same alias. Conflicting aliases
+abort generation. `--format` only rewrites occurrences where the alias was
+present; it does not copy that alias into other occurrences of the same slot.
+Escaped `\\` and `\"` aliases consume two visual positions so source diagrams
+stay aligned.
 
 Inside layout strings, `/`, `'`, `.`, `,`, and similar key aliases are plain
 characters. Only Scheme string escapes, such as `\\` and `\"`, need special

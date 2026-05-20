@@ -1,7 +1,7 @@
 (define-library (kbdx generator)
   (export
     keyboard
-    kbdgen-main
+    kbdx-main
     layout-parser
     kbdx-default-alias->binding
 
@@ -28,6 +28,7 @@
           (scheme process-context)
           (scheme read)
           (scheme write)
+          (srfi 166)
           (kbdx alias-catalog))
 
   (include "generator.scm"))

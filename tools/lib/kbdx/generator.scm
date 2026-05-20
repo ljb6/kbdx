@@ -8,9 +8,13 @@
      (kbdx-register-keyboard! (list 'keyboard (kbdx-keyboard-form form) ...)))))
 
 (define-syntax kbdx-keyboard-form
-  (syntax-rules (include layer)
+  (syntax-rules (include keymap-c config-h layer)
     ((_ (include header))
      (list 'include header))
+    ((_ (keymap-c path))
+     (list 'keymap-c path))
+    ((_ (config-h path))
+     (list 'config-h path))
     ((_ (layer name entry ...))
      '(layer name entry ...))
     ((_ (parser name layout))
@@ -42,6 +46,24 @@
       (let ((x (read in)))
         (when (eof-object? x) (die "empty input: " path))
         x))))
+
+(define (read-all path)
+  (call-with-input-file path
+    (lambda (in)
+      (let loop ((forms '()))
+        (let ((x (read in)))
+          (if (eof-object? x)
+              (reverse forms)
+              (loop (cons x forms))))))))
+
+(define (read-file path)
+  (call-with-input-file path
+    (lambda (in)
+      (let loop ((chars '()))
+        (let ((ch (read-char in)))
+          (if (eof-object? ch)
+              (list->string (reverse chars))
+              (loop (cons ch chars))))))))
 
 (define (write-file path thunk)
   (when (file-exists? path) (delete-file path))
@@ -315,6 +337,104 @@
 (define (kbdx-layout-template-spans parsed) (cadr parsed))
 (define (kbdx-layout-template-mask parsed) (caddr parsed))
 (define (kbdx-layout-template-stones parsed) (cadddr parsed))
+
+(define (kbdx-template-collect-slot-aliases/format template layout what)
+  (let* ((parsed (kbdx-parse-layout-template template))
+         (spans (kbdx-layout-template-spans parsed))
+         (stones (kbdx-layout-template-stones parsed))
+         (n (string-length (kbdx-layout-template-source parsed)))
+         (expanded (kbdx-expand-layout-string layout))
+         (m (car expanded))
+         (entries (cadr expanded)))
+    (unless (= n m)
+      (die what ": layout visual width does not match template width: " n " vs " m))
+    (let ((slots '())
+          (placements '()))
+      (define (slot-get key)
+        (let loop ((xs slots))
+          (cond
+            ((null? xs) #f)
+            ((eq? (caar xs) key) (car xs))
+            (else (loop (cdr xs))))))
+      (define (slot-put! key alias)
+        (let ((entry (slot-get key)))
+          (cond
+            ((not entry)
+             (set! slots (cons (cons key alias) slots)))
+            ((string=? (cdr entry) alias) #t)
+            (else
+             (die what ": conflicting aliases for slot " key ": "
+                  (cdr entry) " vs " alias)))))
+      (for-each
+        (lambda (span)
+          (let* ((slot (car span))
+                 (start (cadr span))
+                 (end (caddr span))
+                 (crosses-boundary? #f)
+                 (raw-alias
+                   (list->string
+                     (let collect ((xs entries) (out '()))
+                       (cond
+                         ((null? xs) (reverse out))
+                         ((and (>= (cadar xs) start) (<= (caddar xs) end))
+                          (collect (cdr xs) (cons (caar xs) out)))
+                         ((or (<= (caddar xs) start) (>= (cadar xs) end))
+                          (collect (cdr xs) out))
+                         (else
+                          (set! crosses-boundary? #t)
+                          (collect (cdr xs) out))))))
+                 (alias (kbdx-space-trim raw-alias)))
+            (unless (or crosses-boundary?
+                        (string=? alias "")
+                        (kbdx-string-contains-char-from? alias stones))
+              (slot-put! slot alias)
+              (set! placements (cons (list start end alias) placements)))))
+        spans)
+      (reverse placements))))
+
+(define (kbdx-layout-visual-width s)
+  (car (kbdx-expand-layout-string s)))
+
+(define (kbdx-format-layout template layout what)
+  (let* ((parsed (kbdx-parse-layout-template template))
+         (source (kbdx-layout-template-source parsed))
+         (mask (kbdx-layout-template-mask parsed))
+         (n (string-length source))
+         (placements (kbdx-template-collect-slot-aliases/format template layout what))
+         (placed (make-vector n #f))
+         (covered (make-vector n #f)))
+    (define (place-alias! start end alias)
+      (let* ((width (kbdx-layout-visual-width alias))
+             (slot-width (- end start)))
+        (unless (> width slot-width)
+          (let ((pos (+ start (quotient (- slot-width width) 2))))
+            (for-each
+              (lambda (entry)
+                (let ((ch (car entry))
+                      (a (cadr entry))
+                      (b (caddr entry)))
+                  (vector-set! placed (+ pos a) ch)
+                  (let fill ((i (+ pos a)))
+                    (when (< i (+ pos b))
+                      (vector-set! covered i #t)
+                      (fill (+ i 1))))))
+              (cadr (kbdx-expand-layout-string alias)))))))
+    (for-each
+      (lambda (placement)
+        (place-alias! (car placement) (cadr placement) (caddr placement)))
+      placements)
+    (list->string
+      (let loop ((i 0) (out '()))
+        (cond
+          ((= i n) (reverse out))
+          ((and (vector-ref covered i) (not (vector-ref placed i)))
+           (loop (+ i 1) out))
+          ((vector-ref placed i)
+           (loop (+ i 1) (cons (vector-ref placed i) out)))
+          ((vector-ref mask i)
+           (loop (+ i 1) (cons #\space out)))
+          (else
+           (loop (+ i 1) (cons (string-ref source i) out))))))))
 
 (define (kbdx-template-collect-slot-aliases template layout what)
   (let* ((parsed (kbdx-parse-layout-template template))
@@ -611,6 +731,23 @@
 (define (keyboard-form? x)
   (and (pair? x) (eq? (car x) 'keyboard)))
 
+(define (keyboard-output-path form tag input suffix)
+  (let ((default (string-append (strip-extension (path-basename input) ".kbd") suffix)))
+    (let loop ((xs (cdr form)) (path #f))
+      (cond
+        ((null? xs) (or path default))
+        ((and (pair? (car xs)) (eq? (caar xs) tag))
+         (unless (and (= (length (car xs)) 2) (string? (cadar xs)))
+           (die tag " expects a string path, got: " (car xs)))
+         (when path
+           (die "duplicate " tag " form"))
+         (loop (cdr xs) (cadar xs)))
+        (else (loop (cdr xs) path))))))
+
+(define (keyboard-output-paths form input)
+  (list (keyboard-output-path form 'keymap-c input ".c")
+        (keyboard-output-path form 'config-h input ".h")))
+
 (define (parse-keyboard form)
   (unless (keyboard-form? form)
     (die "expected top-level (keyboard ...), got: " form))
@@ -625,6 +762,9 @@
              (unless (string? hdr)
                (die "include expects a string header path, got: " hdr))
              (set! includes (cons hdr includes))))
+          ((and (pair? x) (memq (car x) '(keymap-c config-h)))
+           (unless (and (= (length x) 2) (string? (cadr x)))
+             (die (car x) " expects a string path, got: " x)))
           ((layer-form? x) (set! layer-forms (cons x layer-forms)))
           ((template-layer-form? x) (set! layer-forms (cons x layer-forms)))
           ((and (pair? x)
@@ -676,7 +816,7 @@
       (list layer-count names layer-used layer-cells (reverse includes)))))
 
 (define (emit-keymap-c out names layer-used layer-cells includes)
-  (display "/* Generated by tools/kbdgen/kbdgen.scm */\n" out)
+  (display "/* Generated by tools/cli/kbdx.scm */\n" out)
   (display "#include \"keymap.h\"\n" out)
   (for-each
     (lambda (hdr)
@@ -761,7 +901,159 @@
                   (lambda (out)
                     (emit-config-h out layer-count (+ max-col 1) (+ max-row 1)))))))
 
-(define (kbdgen-print-binding-forms)
+(define (format-template-layer-form lf)
+  (let* ((name (cadr lf))
+         (template (caddr lf))
+         (slot-map (cadddr lf))
+         (alias->binding (car (cddddr lf)))
+         (layout (cadr (cddddr lf))))
+    (list 'template-layer
+          name
+          template
+          slot-map
+          alias->binding
+          (if (string=? (kbdx-space-trim layout) "")
+              layout
+              (kbdx-format-layout
+                template
+                layout
+                (string-append "template-layer " (layer-name->string name)))))))
+
+(define (format-keyboard-form form)
+  (cons (car form)
+        (map (lambda (entry)
+               (if (template-layer-form? entry)
+                   (format-template-layer-form entry)
+                   entry))
+             (cdr form))))
+
+(define (kbdx-decode-string-literal s start end)
+  (let loop ((i (+ start 1)) (out '()))
+    (cond
+      ((>= i (- end 1)) (list->string (reverse out)))
+      ((char=? (string-ref s i) #\\)
+       (let ((next (string-ref s (+ i 1))))
+         (loop (+ i 2)
+               (cons (cond
+                       ((char=? next #\n) #\newline)
+                       ((char=? next #\t) #\tab)
+                       ((char=? next #\r) #\return)
+                       (else next))
+                     out))))
+      (else
+       (loop (+ i 1) (cons (string-ref s i) out))))))
+
+(define (kbdx-string-literal-spans s)
+  (let ((n (string-length s)))
+    (let loop ((i 0) (out '()))
+      (cond
+        ((= i n) (reverse out))
+        ((char=? (string-ref s i) #\;)
+         (let skip-comment ((j (+ i 1)))
+           (cond
+             ((= j n) (reverse out))
+             ((char=? (string-ref s j) #\newline) (loop (+ j 1) out))
+             (else (skip-comment (+ j 1))))))
+        ((char=? (string-ref s i) #\")
+         (let scan-string ((j (+ i 1)))
+           (cond
+             ((= j n) (die "unterminated string literal"))
+             ((char=? (string-ref s j) #\\) (scan-string (+ j 2)))
+             ((char=? (string-ref s j) #\")
+              (let ((end (+ j 1)))
+                (loop end
+                      (cons (list i end (kbdx-decode-string-literal s i end))
+                            out))))
+             (else (scan-string (+ j 1))))))
+        (else (loop (+ i 1) out))))))
+
+(define (kbdx-encode-string-literal s)
+  (string-append
+    "\""
+    (list->string
+      (let ((n (string-length s)))
+        (let loop ((i 0) (out '()))
+          (if (= i n)
+              (reverse out)
+              (let ((ch (string-ref s i)))
+                (cond
+                  ((char=? ch #\\) (loop (+ i 1) (cons #\\ (cons #\\ out))))
+                  ((char=? ch #\") (loop (+ i 1) (cons #\" (cons #\\ out))))
+                  (else (loop (+ i 1) (cons ch out)))))))))
+    "\""))
+
+(define (kbdx-rewrite-string-literals source replacements)
+  (let ((spans (kbdx-string-literal-spans source)))
+    (let loop ((rest-spans spans)
+               (rest-replacements replacements)
+               (pos 0)
+               (chunks '()))
+      (cond
+        ((null? rest-spans)
+         (unless (null? rest-replacements)
+           (die "format: could not locate layout string in source"))
+         (apply string-append
+                (reverse (cons (substring source pos (string-length source))
+                               chunks))))
+        ((null? rest-replacements)
+         (apply string-append
+                (reverse (cons (substring source pos (string-length source))
+                               chunks))))
+        (else
+         (let* ((span (car rest-spans))
+                (start (car span))
+                (end (cadr span))
+                (decoded (caddr span))
+                (replacement (car rest-replacements))
+                (old (car replacement))
+                (new (cdr replacement)))
+           (if (string=? decoded old)
+               (loop (cdr rest-spans)
+                     (cdr rest-replacements)
+                     end
+                     (cons (kbdx-encode-string-literal new)
+                           (cons (substring source pos start) chunks)))
+               (loop (cdr rest-spans)
+                     rest-replacements
+                     pos
+                     chunks))))))))
+
+(define (format-keyboard-file input)
+  (let* ((source (read-file input))
+         (form (load-keyboard-definition input))
+         (formatted (format-keyboard-form form))
+         (replacements '()))
+    (for-each
+      (lambda (old-entry new-entry)
+        (when (and (template-layer-form? old-entry)
+                   (template-layer-form? new-entry))
+          (let ((old-layout (cadr (cddddr old-entry)))
+                (new-layout (cadr (cddddr new-entry))))
+            (unless (string=? old-layout new-layout)
+              (set! replacements
+                    (append replacements
+                            (list (cons old-layout new-layout))))))))
+      (cdr form)
+      (cdr formatted))
+    (parse-keyboard formatted)
+    (unless (null? replacements)
+      (let ((new-source (kbdx-rewrite-string-literals source replacements)))
+        (write-file input
+                    (lambda (out)
+                      (display new-source out)))))))
+
+(define (indent-keyboard-file input)
+  (let ((forms (read-all input)))
+    (when (null? forms)
+      (die "empty input: " input))
+    (write-file input
+                (lambda (out)
+                  (for-each
+                    (lambda (form)
+                      (display (show #f (pretty form)) out))
+                    forms)))))
+
+(define (kbdx-print-binding-forms)
   (display "Binding forms:\n")
   (display "  (EMPTY) or _             no binding\n")
   (display "  (KEY key-name)           key press/release\n")
@@ -770,7 +1062,7 @@
   (display "  (MOMENT layer-name)      activate layer while held\n")
   (display "  (ACT function-name arg)  custom firmware action\n"))
 
-(define (kbdgen-print-symbol-list title xs)
+(define (kbdx-print-symbol-list title xs)
   (display title)
   (display ":\n")
   (let loop ((rest xs) (col 0))
@@ -791,20 +1083,20 @@
        (write (car rest))
        (loop (cdr rest) (+ col 1))))))
 
-(define (kbdgen-print-key-names)
-  (kbdgen-print-symbol-list "Key names for (KEY key-name)" kbdx-key-names))
+(define (kbdx-print-key-names)
+  (kbdx-print-symbol-list "Key names for (KEY key-name)" kbdx-key-names))
 
-(define (kbdgen-print-modifier-names)
-  (kbdgen-print-symbol-list
+(define (kbdx-print-modifier-names)
+  (kbdx-print-symbol-list
     "Modifier names for (MOD modifier-name)"
     kbdx-modifier-names))
 
-(define (kbdgen-print-user-defined-binding-arguments)
+(define (kbdx-print-user-defined-binding-arguments)
   (display "User-defined binding arguments:\n")
   (display "  layer-name: defined by layer names in the keyboard file\n")
   (display "  function-name: defined by C action functions visible to the keymap\n"))
 
-(define (kbdgen-print-built-in-alias-patterns)
+(define (kbdx-print-built-in-alias-patterns)
   (display "Built-in alias patterns:\n")
   (for-each
     (lambda (entry)
@@ -815,7 +1107,7 @@
       (newline))
     kbdx-built-in-alias-patterns))
 
-(define (kbdgen-print-built-in-aliases)
+(define (kbdx-print-built-in-aliases)
   (display "Built-in aliases:\n")
   (for-each
     (lambda (entry)
@@ -826,7 +1118,7 @@
       (newline))
     kbdx-built-in-aliases))
 
-(define (kbdgen-print-alias-groups)
+(define (kbdx-print-alias-groups)
   (display "Optional alias groups:\n")
   (for-each
     (lambda (group)
@@ -846,7 +1138,7 @@
     kbdx-alias-groups)
   (display "\nACT aliases are keyboard-specific; define them in the keyboard file.\n"))
 
-(define (kbdgen-print-runtime-aliases)
+(define (kbdx-print-runtime-aliases)
   (let ((aliases (kbdx-catalog-runtime-aliases)))
     (unless (null? aliases)
       (display "Aliases defined by input file:\n")
@@ -859,7 +1151,7 @@
           (newline))
         aliases))))
 
-(define (kbdgen-print-runtime-alias-groups)
+(define (kbdx-print-runtime-alias-groups)
   (let ((groups (kbdx-catalog-runtime-alias-groups)))
     (unless (null? groups)
       (display "Alias groups imported by input file:\n")
@@ -873,67 +1165,69 @@
             (newline)))
         groups))))
 
-(define (kbdgen-list-aliases)
-  (kbdgen-print-built-in-aliases)
+(define (kbdx-list-aliases)
+  (kbdx-print-built-in-aliases)
   (newline)
-  (kbdgen-print-built-in-alias-patterns)
+  (kbdx-print-built-in-alias-patterns)
   (newline)
-  (kbdgen-print-alias-groups)
+  (kbdx-print-alias-groups)
   (let ((groups (kbdx-catalog-runtime-alias-groups))
         (aliases (kbdx-catalog-runtime-aliases)))
     (unless (and (null? groups) (null? aliases))
       (newline)
-      (kbdgen-print-runtime-alias-groups)
+      (kbdx-print-runtime-alias-groups)
       (unless (or (null? groups) (null? aliases))
         (newline))
-      (kbdgen-print-runtime-aliases))))
+      (kbdx-print-runtime-aliases))))
 
-(define (kbdgen-list-all)
-  (kbdgen-list-bindings)
-  (kbdgen-list-aliases))
+(define (kbdx-list-all)
+  (kbdx-list-bindings)
+  (kbdx-list-aliases))
 
-(define (kbdgen-list-bindings)
-  (kbdgen-print-binding-forms)
+(define (kbdx-list-bindings)
+  (kbdx-print-binding-forms)
   (newline)
-  (kbdgen-print-key-names)
+  (kbdx-print-key-names)
   (newline)
-  (kbdgen-print-modifier-names)
+  (kbdx-print-modifier-names)
   (newline)
-  (kbdgen-print-user-defined-binding-arguments)
+  (kbdx-print-user-defined-binding-arguments)
   (newline))
 
-(define (kbdgen-print-help)
+(define (kbdx-print-help)
   (display "Usage:\n")
-  (display "  kbdgen INPUT.kbd\n")
-  (display "  kbdgen --input INPUT.kbd [--output KEYMAP.c] [--output-config CONFIG.h]\n")
-  (display "  kbdgen [INPUT.kbd] --list\n")
-  (display "  kbdgen [INPUT.kbd] --list-bindings\n")
-  (display "  kbdgen [INPUT.kbd] --list-aliases\n")
-  (display "  kbdgen --list-keys\n")
-  (display "  kbdgen --list-modifiers\n")
+  (display "  kbdx INPUT.kbd --list\n")
+  (display "  kbdx INPUT.kbd --list-bindings\n")
+  (display "  kbdx INPUT.kbd --list-aliases\n")
+  (display "  kbdx INPUT.kbd --check\n")
+  (display "  kbdx INPUT.kbd --format\n")
+  (display "  kbdx INPUT.kbd --indent\n")
+  (display "  kbdx INPUT.kbd --generate\n")
+  (display "  kbdx --list-keys\n")
+  (display "  kbdx --list-modifiers\n")
   (newline)
   (display "Options:\n")
-  (display "  --input PATH          keyboard definition file\n")
-  (display "  --output PATH         generated keymap C output\n")
-  (display "  --output-keymap PATH  alias for --output\n")
-  (display "  --output-config PATH  generated config header output\n")
+  (display "  --generate           generate outputs from (keymap-c ...) / (config-h ...)\n")
   (display "  --list               list bindings and aliases\n")
   (display "  --list-bindings      list binding forms, key names, and modifier names\n")
   (display "  --list-aliases       list built-in, optional, and input-defined aliases\n")
   (display "  --list-keys          list key-name values for (KEY key-name)\n")
   (display "  --list-modifiers     list modifier-name values for (MOD modifier-name)\n")
+  (display "  --check              validate input without writing output files\n")
+  (display "  --format             rewrite template-backed layout strings in place\n")
+  (display "  --indent             pretty-print the whole Scheme file in place\n")
   (display "  --help               show this help\n")
   (newline)
-  (display "When INPUT.kbd is provided with a list option, kbdgen loads it first so\n")
-  (display "imported alias groups and input-defined aliases are included.\n"))
+  (display "INPUT.kbd must be a path to a .kbd file.\n"))
 
-(define (kbdgen-main)
+(define (kbdx-main)
   (let ((args (cdr (command-line)))
         (input #f)
-        (positional-input? #f)
-        (output #f)
-        (output-config #f)
-        (list-mode #f))
+        (list-mode #f)
+        (check-mode? #f)
+        (format-mode? #f)
+        (indent-mode? #f)
+        (generate-mode? #f))
     (let loop ((xs args))
       (cond
         ((null? xs) 'done)
@@ -956,47 +1250,57 @@
         ((string=? (car xs) "--list-aliases")
          (set! list-mode 'aliases)
          (loop (cdr xs)))
-        ((and (string=? (car xs) "--input") (pair? (cdr xs)))
-         (set! input (cadr xs))
-         (loop (cddr xs)))
-        ((and (string=? (car xs) "--output") (pair? (cdr xs)))
-         (set! output (cadr xs))
-         (loop (cddr xs)))
-        ((and (string=? (car xs) "--output-keymap") (pair? (cdr xs)))
-         (set! output (cadr xs))
-         (loop (cddr xs)))
-        ((and (string=? (car xs) "--output-config") (pair? (cdr xs)))
-         (set! output-config (cadr xs))
-         (loop (cddr xs)))
+        ((string=? (car xs) "--check")
+         (set! check-mode? #t)
+         (loop (cdr xs)))
+        ((string=? (car xs) "--format")
+         (set! format-mode? #t)
+         (loop (cdr xs)))
+        ((string=? (car xs) "--indent")
+         (set! indent-mode? #t)
+         (loop (cdr xs)))
+        ((string=? (car xs) "--generate")
+         (set! generate-mode? #t)
+         (loop (cdr xs)))
         ((string-prefix? "--" (car xs))
          (die "unknown/invalid args: " xs))
         ((not input)
          (set! input (car xs))
-         (set! positional-input? #t)
          (loop (cdr xs)))
         (else
          (die "unexpected positional argument: " (car xs)))))
     (when input
       (unless (string-suffix? ".kbd" input)
         (die "expected .kbd input, got: " input)))
-    (when (and positional-input? (not list-mode) (not output) (not output-config))
-      (let ((stem (strip-extension (path-basename input) ".kbd")))
-        (set! output (string-append stem ".c"))
-        (set! output-config (string-append stem ".h"))))
     (when list-mode
       (when input
         (load-keyboard-definition input))
       (cond
-        ((eq? list-mode 'help) (kbdgen-print-help))
-        ((eq? list-mode 'all) (kbdgen-list-all))
-        ((eq? list-mode 'bindings) (kbdgen-list-bindings))
-        ((eq? list-mode 'keys) (kbdgen-print-key-names))
-        ((eq? list-mode 'modifiers) (kbdgen-print-modifier-names))
-        ((eq? list-mode 'aliases) (kbdgen-list-aliases))
+        ((eq? list-mode 'help) (kbdx-print-help))
+        ((eq? list-mode 'all) (kbdx-list-all))
+        ((eq? list-mode 'bindings) (kbdx-list-bindings))
+        ((eq? list-mode 'keys) (kbdx-print-key-names))
+        ((eq? list-mode 'modifiers) (kbdx-print-modifier-names))
+        ((eq? list-mode 'aliases) (kbdx-list-aliases))
         (else (die "unknown list mode: " list-mode)))
       (exit 0))
     (unless input
-      (die "missing --input"))
-    (unless (or output output-config)
-      (die "nothing to do: provide output path(s)"))
-    (generate-keyboard input output output-config)))
+      (die "missing input"))
+    (when check-mode?
+      (generate-keyboard input #f #f)
+      (exit 0))
+    (when format-mode?
+      (format-keyboard-file input)
+      (exit 0))
+    (when indent-mode?
+      (indent-keyboard-file input)
+      (exit 0))
+    (when generate-mode?
+      (let* ((form (load-keyboard-definition input))
+             (outputs (keyboard-output-paths form input)))
+        (generate-keyboard input (car outputs) (cadr outputs))
+        (exit 0)))
+    (unless generate-mode?
+      (kbdx-print-help)
+      (exit 1))
+    (die "unreachable")))

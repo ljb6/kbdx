@@ -30,7 +30,7 @@ clean:
 	@rm -rf *.gcno *.gcda *.gcov *.d
 	@printf 'done'
 
-keyboard.h: ${KBDGEN}
+keyboard.h: ${KBDX}
 keyboard.h keyboard.c: keyboard.kbd
 	@printf '   KBDGEN\t$@...'
 	@${MAKE} -sf Makefile.firmware $@

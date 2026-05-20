@@ -25,6 +25,7 @@ CFLAGS.objs+=	-MMD -MP
 MOCKOTO=	${LOCAL}/bin/mockoto
 SCHEME=		${LOCAL}/bin/chibi-scheme -q
 KBDGEN=		${ROOTDIR}/tools/kbdgen/kbdgen.scm
+KBDX=		${ROOTDIR}/kbdx
 
 # Platform specific configuration
 UNAME=		$(shell uname)

@@ -12,6 +12,7 @@
 *.log
 deps/local/
 build/
+/kbdx
 conformance/.build/
 conformance/kbdx/checker/*.log
 core/version.h
