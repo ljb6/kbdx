@@ -1,0 +1,4 @@
+#pragma once
+
+#define KBDX_VERSION "__VERSION__"
+#define KBDX_BUILD_DATE "__DATE__"

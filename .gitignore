@@ -14,5 +14,6 @@ deps/local/
 build/
 conformance/.build/
 conformance/kbdx/checker/*.log
+core/version.h
 keyboards/*/keyboard.c
 keyboards/*/keyboard.h

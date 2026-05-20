@@ -40,7 +40,10 @@ build: firmware.hex
 keyboard.c keyboard.h: keyboard.kbd ${KBDGEN}
 	${KBDGEN} keyboard.kbd
 
-main.elf: ${SRCS} keyboard.h
+${ROOTDIR}/core/version.h:
+	@${MAKE} -C ${ROOTDIR}/core version.h
+
+main.elf: ${SRCS} keyboard.h ${ROOTDIR}/core/version.h
 	avr-gcc ${CFLAGS} ${LDFLAGS} -o main.elf ${SRCS}
 
 firmware.hex: main.elf

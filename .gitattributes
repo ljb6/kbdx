@@ -1,0 +1,3 @@
+.versionize.sh export-subst
+.gitignore     export-ignore
+.gitattributes export-ignore

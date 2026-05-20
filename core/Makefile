@@ -21,14 +21,14 @@ DEPS.binder=		rbuf.o kevent.o keymap.o
 DEPS.ps2mouse=		ps2dec.o
 DEPS.ps2mouse_ffi=	ps2mouse.o ps2dec.o
 
-all: ${BINS.test} ${LIBS.test}
+all: version.h ${BINS.test} ${LIBS.test}
 	@echo ${BINS.test} ${LIBS.test}
 
 clean:
 	rm -rf *.o  *.dylib *.so ${BINS.test} *_ffi.c
-	@rm -rf *.gcno *.gcda *.gcov *.d
+	@rm -rf *.gcno *.gcda *.gcov *.d version.h
 
-test: ${BINS.test} ${LIBS.test}
+test: version.h ${BINS.test} ${LIBS.test}
 	$Qfor t in ${BINS.test}; do \
 		printf "[TEST] %s... " $$t; \
 		./$$t; \
@@ -42,8 +42,8 @@ test: ${BINS.test} ${LIBS.test}
 coverage: clean
 	@${MAKE} CFLAGS="${CFLAGS.cov}" LDFLAGS="${LDFLAGS.cov}" all
 
-version.h: version.h.in
-	./versionize.sh version.h.in > $@
+version.h: version.h.in ../.versionize.sh
+	@sh ../.versionize.sh -r version.h.in > $@
 
 format:
 	@find . -name '*.h' -exec clang-format -i --style=file {} +

@@ -13,6 +13,7 @@
 #include "right_hand.h"
 #include "stats.h"
 #include "usb.h"
+#include "version.h"
 
 #include <avr/interrupt.h>
 #include <avr/io.h>
@@ -22,7 +23,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <util/delay.h>
-#define NAME_VERSION "kdbx 0.1"
+#define NAME_VERSION "kbdx " KBDX_VERSION
 
 // #define DEBUG_COLS
 // #define DEBUG_KEYS
