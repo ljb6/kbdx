@@ -7,3 +7,4 @@ clean:
 	@${MAKE} -C core clean
 	@${MAKE} -C keyboards clean
 	@${MAKE} -C conformance clean
+	@rm -f version.d *.log

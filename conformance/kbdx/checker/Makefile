@@ -10,3 +10,7 @@ test: $(TESTS)
 		echo "==> $$t"; \
 		$(SCHEME_ENV) $(SCHEME) $$t; \
 	done
+
+.PHONY: clean
+clean:
+	@rm -f *.log

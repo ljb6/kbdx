@@ -31,3 +31,4 @@ test: build
 .PHONY: clean
 clean:
 	$Qrm -rf *_ffi.c *_mock.c *.dylib *.so *.o *.d binder.h
+	@${MAKE} -C kbdx/checker clean
