@@ -1,157 +1,124 @@
+(import (scheme base)
+        (kbdx generator)
+        (kbdx layout)
+        (kbdx aliases)
+        (kbdx aliases navigation)
+        (kbdx aliases symbols))
+
+(define ergodox-template
+  "
+┌────┬───┬───┬───┬───┬───┬───┐      ┌───┬───┬───┬───┬───┬───┬────┐
+│LLL0│L01│L02│L03│L04│L05│LL0│      │RR0│R06│R07│R08│R09│R00│RRR0│
+├────┼───┼───┼───┼───┼───┼───┤      ├───┼───┼───┼───┼───┼───┼────┤
+│LLL1│L11│L12│L13│L14│L15│LL1│      │RR1│R16│R17│R18│R19│R10│RRR1│
+├────┼───┼───┼───┼───┼───┤LL1│      │RR1├───┼───┼───┼───┼───┼────┤
+│LLL2│L21│L22│L23│L24│L25├───┤      ├───┤R26│R27│R28│R29│R20│RRR2│
+├────┼───┼───┼───┼───┼───┤LL2│      │RR2├───┼───┼───┼───┼───┼────┤
+│LLL3│L31│L32│L33│L34│L35│LL2│      │RR2│R36│R37│R38│R39│R30│RRR3│
+└┬───┼───┼───┼───┼───┼───┴───┘      └───┴───┼───┼───┼───┼───┼───┬┘
+ │LL4│L41│L42│L43│L44│┌───┬───┐    ┌───┬───┐│R47│R48│R49│R40│RR4│
+ └───┴───┴───┴───┴───┘│LT0│LT1│    │RT1│RT0│└───┴───┴───┴───┴───┘
+                  ┌───┼───┼───┤    ├───┼───┼───┐
+                  │LT2│LT3│LT4│    │RT4│RT3│RT2│
+                  │LT2│LT3├───┤    ├───┤RT3│RT2│
+                  │LT2│LT3│LT5│    │RT5│RT3│RT2│
+                  └───┴───┴───┘    └───┴───┴───┘")
+
+(define ergodox-slot-map
+  '((LLL0 0 0)   (LLL1 0 1)   (LLL2 0 2)   (LLL3 0 3)  (LL4 0 4)    (LT5 1 5)
+    (L01 1 0)    (L11 1 1)    (L21 1 2)    (L31 1 3)   (L41 1 4)    (LT3 2 5)
+    (L02 2 0)    (L12 2 1)    (L22 2 2)    (L32 2 3)   (L42 2 4)    (LT2 3 5)
+    (L03 3 0)    (L13 3 1)    (L23 3 2)    (L33 3 3)   (L43 3 4)    (LT4 4 5)
+    (L04 4 0)    (L14 4 1)    (L24 4 2)    (L34 4 3)   (L44 4 4)    (LT0 5 5)
+    (L05 5 0)    (L15 5 1)    (L25 5 2)    (L35 5 3)                (LT1 6 5)
+    (LL0 6 0)    (LL1 6 1)                 (LL2 6 3)                (RT1 7 5)
+    (RR0 7 0)    (RR1 7 1)                 (RR2 7 3)                (RT0 8 5)
+    (R06 8 0)    (R16 8 1)    (R26 8 2)    (R36 8 3)                (RT4 9 5)
+    (R07 9 0)    (R17 9 1)    (R27 9 2)    (R37 9 3)    (R47 9 4)   (RT2 10 5)
+    (R08 10 0)   (R18 10 1)   (R28 10 2)   (R38 10 3)   (R48 10 4)  (RT3 11 5)
+    (R09 11 0)   (R19 11 1)   (R29 11 2)   (R39 11 3)   (R49 11 4)  (RT5 12 5)
+    (R00 12 0)   (R10 12 1)   (R20 12 2)   (R30 12 3)   (R40 12 4)
+    (RRR0 13 0)  (RRR1 13 1)  (RRR2 13 2)  (RRR3 13 3)  (RR4 13 4)
+    ))
+
+
+(define inf-binding
+  '(ACT action_print_config 0))
+
+(define (unicode-hex code)
+  (list 'ACT 'action_mac_unicode_hex code))
+
+(define-alias BTL '(ACT action_bootloader 0))
+(define-alias SM- '(ACT action_mouse_less_smooth 0))
+(define-alias SM+ '(ACT action_mouse_more_smooth 0))
+(define-alias RST '(ACT action_mouse_reset 0))
+(define-alias λ- '(ACT action_input_source_prev 0))
+(define-alias λ+ '(ACT action_input_source_next 0))
+(define-alias α (unicode-hex #x03B1))
+(define-alias β (unicode-hex #x03B2))
+(define-alias γ (unicode-hex #x03B3))
+(define-alias δ (unicode-hex #x03B4))
+(define-alias ε (unicode-hex #x03B5))
+(define-alias η (unicode-hex #x03B7))
+(define-alias θ (unicode-hex #x03B8))
+(define-alias κ (unicode-hex #x03BA))
+(define-alias λ (unicode-hex #x03BB))
+(define-alias μ (unicode-hex #x03BC))
+(define-alias ν (unicode-hex #x03BD))
+(define-alias π (unicode-hex #x03C0))
+(define-alias ρ (unicode-hex #x03C1))
+(define-alias σ (unicode-hex #x03C3))
+(define-alias τ (unicode-hex #x03C4))
+(define-alias φ (unicode-hex #x03C6))
+(define-alias ω (unicode-hex #x03C9))
+(define-alias "①" '(ACT action_mouse_button 1))
+(define-alias "②" '(ACT action_mouse_button 2))
+(define-alias "③" '(ACT action_mouse_button 4))
+(define-alias μfn '(MOMENT fn))
+(define-alias ING inf-binding)
+(define-alias ∞ inf-binding)
+
+(define ergo-layer
+  (layout-parser ergodox-template ergodox-slot-map alias->binding))
+
 (keyboard
   (include "actions.h")
 
-  (layer base
-    ((0 0) => (KEY GRAVE))
-    ((1 0) => (KEY 1))
-    ((2 0) => (KEY 2))
-    ((3 0) => (KEY 3))
-    ((4 0) => (KEY 4))
-    ((5 0) => (KEY 5))
-    ((6 0) => (ACT action_mouse_button 4))
-    ((7 0) => (MOMENT fn))
-    ((8 0) => (KEY 6))
-    ((9 0) => (KEY 7))
-    ((10 0) => (KEY 8))
-    ((11 0) => (KEY 9))
-    ((12 0) => (KEY 0))
-    ((13 0) => (KEY MINUS))
-    ((0 1) => (KEY BACKSLASH))
-    ((1 1) => (KEY Q))
-    ((2 1) => (KEY W))
-    ((3 1) => (KEY E))
-    ((4 1) => (KEY R))
-    ((5 1) => (KEY T))
-    ((6 1) => (ACT action_mouse_button 1))
-    ((7 1) => (ACT action_mouse_button 2))
-    ((8 1) => (KEY Y))
-    ((9 1) => (KEY U))
-    ((10 1) => (KEY I))
-    ((11 1) => (KEY O))
-    ((12 1) => (KEY P))
-    ((13 1) => (KEY EQUAL))
-    ((0 2) => (KEY TAB))
-    ((1 2) => (KEY A))
-    ((2 2) => (KEY S))
-    ((3 2) => (KEY D))
-    ((4 2) => (KEY F))
-    ((5 2) => (KEY G))
-    ((8 2) => (KEY H))
-    ((9 2) => (KEY J))
-    ((10 2) => (KEY K))
-    ((11 2) => (KEY L))
-    ((12 2) => (KEY SEMICOLON))
-    ((13 2) => (KEY QUOTE))
-    ((0 3) => (MOD SHIFT))
-    ((1 3) => (KEY Z))
-    ((2 3) => (KEY X))
-    ((3 3) => (KEY C))
-    ((4 3) => (KEY V))
-    ((5 3) => (KEY B))
-    ((6 3) => (KEY LEFT_BRACKET))
-    ((7 3) => (KEY RIGHT_BRACKET))
-    ((8 3) => (KEY N))
-    ((9 3) => (KEY M))
-    ((10 3) => (KEY COMMA))
-    ((11 3) => (KEY PERIOD))
-    ((12 3) => (KEY SLASH))
-    ((13 3) => (MOD SHIFT))
-    ((0 4) => (MOD ALT))
-    ((1 4) => (MOMENT fn))
-    ((4 4) => (MOD SUPER))
-    ((9 4) => (KEY LEFT))
-    ((10 4) => (KEY DOWN))
-    ((11 4) => (KEY UP))
-    ((12 4) => (KEY RIGHT))
-    ((13 4) => (MOD RIGHT_ALT))
-    ((1 5) => (MOD CTRL))
-    ((2 5) => (KEY ESCAPE))
-    ((3 5) => (KEY BACKSPACE))
-    ((4 5) => (KEY PAGE_DOWN))
-    ((5 5) => (KEY DELETE))
-    ((6 5) => (KEY PAGE_UP))
-    ((7 5) => (KEY HOME))
-    ((8 5) => (KEY END))
-    ((9 5) => (MOD ALT))
-    ((10 5) => (KEY SPACE))
-    ((11 5) => (KEY ENTER))
-    ((12 5) => (MOD SHIFT)))
+  (ergo-layer base "
+┌────┬───┬───┬───┬───┬───┬───┐      ┌───┬───┬───┬───┬───┬───┬────┐
+│ `  │ 1 │ 2 │ 3 │ 4 │ 5 │ ③ │      │μfn│ 6 │ 7 │ 8 │ 9 │ 0 │ -  │
+├────┼───┼───┼───┼───┼───┼───┤      ├───┼───┼───┼───┼───┼───┼────┤
+│ \\ │ Q │ W │ E │ R │ T │ ① │      │ ② │ Y │ U │ I │ O │ P │ =  │
+├────┼───┼───┼───┼───┼───┤   │      │   ├───┼───┼───┼───┼───┼────┤
+│ ⇥  │ A │ S │ D │ F │ G ├───┤      ├───┤ H │ J │ K │ L │ ; │ '  │
+├────┼───┼───┼───┼───┼───┤   │      │   ├───┼───┼───┼───┼───┼────┤
+│ ⇧  │ Z │ X │ C │ V │ B │ [ │      │ ] │ N │ M │ , │ . │ / │ ⇧  │
+└┬───┼───┼───┼───┼───┼───┴───┘      └───┴───┼───┼───┼───┼───┼───┬┘
+ │ ⌥ │μfn│   │   │ ⌘ │┌───┬───┐    ┌───┬───┐│ ← │ ↓ │ ↑ │ → │ ⎇ │
+ └───┴───┴───┴───┴───┘│ ⌦ │ ⇞ │    │ ⇱ │ ⇲ │└───┴───┴───┴───┴───┘
+                  ┌───┼───┼───┤    ├───┼───┼───┐
+                  │   │   │ ⇟ │    │ ⌥ │   │   │
+                  │ ⌫ │ ⎋ ├───┤    ├───┤ ↵ │ ⎵ │
+                  │   │   │ ⌃ │    │ ⇧ │   │   │
+                  └───┴───┴───┘    └───┴───┴───┘")
 
-  (layer fn
-    ((0 0) => (KEY GRAVE))
-    ((1 0) => (KEY F1))
-    ((2 0) => (KEY F2))
-    ((3 0) => (KEY F3))
-    ((4 0) => (KEY F4))
-    ((5 0) => (KEY F5))
-    ((6 0) => (ACT action_mouse_button 4))
-    ((8 0) => (KEY F6))
-    ((9 0) => (KEY F7))
-    ((10 0) => (KEY F8))
-    ((11 0) => (KEY F9))
-    ((12 0) => (KEY F10))
-    ((13 0) => (ACT action_input_source_prev 0))
-    ((0 1) => (KEY BACKSLASH))
-    ((1 1) => (KEY Q))
-    ((2 1) => (KEY W))
-    ((3 1) => (ACT action_mac_unicode_hex 949))
-    ((4 1) => (ACT action_mac_unicode_hex 961))
-    ((5 1) => (ACT action_mac_unicode_hex 964))
-    ((6 1) => (ACT action_mouse_button 1))
-    ((7 1) => (ACT action_mouse_button 2))
-    ((8 1) => (ACT action_mac_unicode_hex 952))
-    ((9 1) => (KEY U))
-    ((10 1) => (KEY I))
-    ((11 1) => (ACT action_mac_unicode_hex 969))
-    ((12 1) => (ACT action_mac_unicode_hex 960))
-    ((13 1) => (ACT action_input_source_next 0))
-    ((0 2) => (KEY TAB))
-    ((1 2) => (ACT action_mac_unicode_hex 945))
-    ((2 2) => (ACT action_mac_unicode_hex 963))
-    ((3 2) => (ACT action_mac_unicode_hex 948))
-    ((4 2) => (ACT action_mac_unicode_hex 966))
-    ((5 2) => (ACT action_mac_unicode_hex 947))
-    ((8 2) => (ACT action_mac_unicode_hex 951))
-    ((9 2) => (KEY J))
-    ((10 2) => (ACT action_mac_unicode_hex 954))
-    ((11 2) => (ACT action_mac_unicode_hex 955))
-    ((12 2) => (KEY SEMICOLON))
-    ((13 2) => (KEY QUOTE))
-    ((0 3) => (MOD SHIFT))
-    ((1 3) => (KEY Z))
-    ((2 3) => (KEY X))
-    ((3 3) => (KEY C))
-    ((4 3) => (KEY V))
-    ((5 3) => (ACT action_mac_unicode_hex 946))
-    ((6 3) => (KEY LEFT_BRACKET))
-    ((7 3) => (KEY RIGHT_BRACKET))
-    ((8 3) => (ACT action_mac_unicode_hex 957))
-    ((9 3) => (ACT action_mac_unicode_hex 956))
-    ((10 3) => (KEY COMMA))
-    ((11 3) => (KEY PERIOD))
-    ((12 3) => (KEY SLASH))
-    ((13 3) => (MOD SHIFT))
-    ((0 4) => (ACT action_bootloader 0))
-    ((1 4) => (ACT action_mouse_less_smooth 0))
-    ((2 4) => (ACT action_mouse_more_smooth 0))
-    ((3 4) => (ACT action_mouse_reset 0))
-    ((4 4) => (ACT action_print_config 0))
-    ((9 4) => (KEY LEFT))
-    ((10 4) => (KEY DOWN))
-    ((11 4) => (KEY UP))
-    ((12 4) => (KEY RIGHT))
-    ((13 4) => (MOD RIGHT_ALT))
-    ((1 5) => (MOD CTRL))
-    ((2 5) => (KEY ESCAPE))
-    ((3 5) => (KEY BACKSPACE))
-    ((4 5) => (KEY PAGE_DOWN))
-    ((5 5) => (KEY DELETE))
-    ((6 5) => (KEY PAGE_UP))
-    ((7 5) => (KEY HOME))
-    ((8 5) => (KEY END))
-    ((9 5) => (MOD ALT))
-    ((10 5) => (KEY SPACE))
-    ((11 5) => (KEY ENTER))
-    ((12 5) => (MOD SHIFT)))
+  (ergo-layer fn "
+┌────┬───┬───┬───┬───┬───┬───┐      ┌───┬───┬───┬───┬───┬───┬────┐
+│ `  │F1 │F2 │F3 │F4 │F5 │ ③ │      │   │F6 │F7 │F8 │F9 │F10│ λ- │
+├────┼───┼───┼───┼───┼───┼───┤      ├───┼───┼───┼───┼───┼───┼────┤
+│ \\ │ Q │ W │ ε │ ρ │ τ │ ① │      │ ② │ θ │ U │ I │ ω │ π │ λ+ │
+├────┼───┼───┼───┼───┼───┤   │      │   ├───┼───┼───┼───┼───┼────┤
+│ ⇥  │ α │ σ │ δ │ φ │ γ ├───┤      ├───┤ η │ J │ κ │ λ │ ; │ '  │
+├────┼───┼───┼───┼───┼───┤   │      │   ├───┼───┼───┼───┼───┼────┤
+│ ⇧  │ Z │ X │ C │ V │ β │ [ │      │ ] │ ν │ μ │ , │ . │ / │ ⇧  │
+└┬───┼───┼───┼───┼───┼───┴───┘      └───┴───┼───┼───┼───┼───┼───┬┘
+ │BTL│SM-│SM+│RST│ING│┌───┬───┐    ┌───┬───┐│ ← │ ↓ │ ↑ │ → │ ⎇ │
+ └───┴───┴───┴───┴───┘│ ⌦ │ ⇞ │    │ ⇱ │ ⇲ │└───┴───┴───┴───┴───┘
+                  ┌───┼───┼───┤    ├───┼───┼───┐
+                  │   │   │ ⇟ │    │ ⌥ │   │   │
+                  │ ⌫ │ ⎋ ├───┤    ├───┤ ↵ │ ⎵ │
+                  │   │   │ ⌃ │    │ ⇧ │   │   │
+                  └───┴───┴───┘    └───┴───┴───┘")
 
-  (layer custom))
+  (ergo-layer custom
+              ""))

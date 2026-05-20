@@ -9,7 +9,9 @@ CFLAGS+=	-I.
 CFLAGS+=	-I${ROOTDIR}/core
 CFLAGS+=	-I${ROOTDIR}/deps/pjrc
 AVR_SIZE=	avr-size
+SCHEME?=	chibi-scheme
 KBDGEN=		${ROOTDIR}/tools/kbdgen/kbdgen.scm
+KBDGEN_RUN=	${SCHEME} -I ${ROOTDIR}/tools/kbdgen -I . ${KBDGEN}
 
 SRCS=		main.c
 SRCS+=		actions.c
@@ -38,7 +40,7 @@ all: build
 build: firmware.hex
 
 keyboard.c keyboard.h: keyboard.kbd ${KBDGEN}
-	${KBDGEN} keyboard.kbd
+	${KBDGEN_RUN} keyboard.kbd
 
 ${ROOTDIR}/core/version.h:
 	@${MAKE} -C ${ROOTDIR}/core version.h
