@@ -1,7 +1,8 @@
 include ../common.mk
+include ../testing.mk
 
 CHIBI_MODDIR=	${LOCAL}/share/chibi
-KBDX_SRCDIR=	kbdgen/kbdx
+KBDX_SRCDIR=	lib/kbdx
 KBDX_MODDIR=	${CHIBI_MODDIR}/kbdx
 KBDX_SCRIPT=	${ROOTDIR}/kbdx
 
@@ -27,7 +28,7 @@ install-libs:
 
 install-script:
 	@printf '  INSTALL\t${KBDX_SCRIPT}... '
-	@install -m 755 kbdx.in "${KBDX_SCRIPT}"
+	@install -m 755 cli/kbdx.in "${KBDX_SCRIPT}"
 	@printf 'done\n'
 
 clean:

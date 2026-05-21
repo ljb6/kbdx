@@ -1,3 +1,6 @@
+include ../../common.mk
+include ../../testing.mk
+
 .PHONY: all build firmware test size info flash clean
 
 KBD_KEYMAP?=	keyboard

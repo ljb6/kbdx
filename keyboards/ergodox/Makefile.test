@@ -1,5 +1,6 @@
 MKFILE=Makefile.test
 include ../../common.mk
+include ../../testing.mk
 
 CFLAGS+=		-I.
 CFLAGS+=		-I${COREDIR}
@@ -24,6 +25,8 @@ HDRS.mcp23018_ffi=	twi_mock.h
 DEPS.left_hand_ffi=	left_hand.o twi_mock.o mcp23018.o
 HDRS.left_hand_ffi=	twi_mock.h mcp23018.h
 
+all: test
+
 test: keyboard.h ${BINS.test} ${LIBS.test} ${LOGS.test}
 clean:
 	@rm -rf *.o *.dylib *.so ${BINS.test} *_ffi.c *_mock.c *_mock.h *.log
@@ -32,7 +35,7 @@ clean:
 
 keyboard.h: ${KBDX}
 keyboard.h keyboard.c: keyboard.kbd
-	@printf '   KBDGEN\t$@...'
+	@printf '     KBDX\t$@...'
 	@${MAKE} -sf Makefile.firmware $@
 	@printf 'done\n'
 

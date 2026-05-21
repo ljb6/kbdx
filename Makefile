@@ -1,3 +1,8 @@
+include common.mk
+include testing.mk
+
+all: build
+
 build:
 	@${MAKE} -C tools
 

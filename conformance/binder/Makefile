@@ -1,36 +1,25 @@
-CURDIR?=	${.CURDIR}
-ROOTDIR=	${CURDIR}/../..
-DEPS_LOCAL=	${ROOTDIR}/deps/local
-SCMPKGS=	${CURDIR}/..
-SCHEME=		${DEPS_LOCAL}/bin/chibi-scheme
-MODULE_PATH=	${DEPS_LOCAL}/share/chibi:${DEPS_LOCAL}/lib/chibi:${SCMPKGS}
+include ../../common.mk
+include ../../testing.mk
 
-UNAME=		$(shell uname)
-UNAME!=		uname
-DSOEXT_=	if [ '${UNAME}' = "Darwin" ]; \
-		then echo "dylib"; \
-		else echo so; fi
-DSOEXT=		$(shell ${DSOEXT_})
-DSOEXT!=	${DSOEXT_}
-LIB=		${CURDIR}/../binder_ffi.${DSOEXT}
+SCMFLAGS+=	-I${CURDIR}/..
+LIB=		${CURDIR}/../binder_ffi.${SOEXT}
 
 .PHONY: testcheck validate-impl validate-model
+all: test
+
 test: validate-model validate-impl check
 
 check:
-	@printf '[CNFCHECK] binder impl x model... '
-	@env CHIBI_MODULE_PATH=${MODULE_PATH} \
-		${SCHEME} conformance-test.scm -- ${LIB}
+	@printf '  CONFORM\tbinder impl x model... '
+	$Q${SCHEME} conformance-test.scm -- ${LIB}
 	@printf 'done\n'
 
 validate-impl:
-	@printf '[VALIDATE] binder impl... '
-	@env CHIBI_MODULE_PATH=${MODULE_PATH} \
-		${SCHEME} validate-impl.scm -- ${LIB}
+	@printf 'VALIDDATE\tbinder impl... '
+	$Q${SCHEME} validate-impl.scm -- ${LIB}
 	@printf 'done\n'
 
 validate-model:
-	@printf '[VALIDATE] binder impl... '
-	@env CHIBI_MODULE_PATH=${MODULE_PATH} \
-		${SCHEME} validate-model.scm
+	@printf 'VALIDATE\tbinder impl... '
+	$Q${SCHEME} validate-model.scm
 	@printf 'done\n'

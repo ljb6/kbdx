@@ -1,10 +1,12 @@
-ROOTDIR=	../..
+include ../../common.mk
+include ../../testing.mk
 
 CFLAGS= 	-Wall -Werror -Os
 CFLAGS+=	-mmcu=atmega32u4
 CFLAGS+=	--param=min-pagesize=0
 CFLAGS+=	-DF_CPU=16000000UL
 CFLAGS+=	-DLOG_LEVEL=DEBUG
+CFLAGS+=	-MMD -MP
 CFLAGS+=	-I.
 CFLAGS+=	-I${ROOTDIR}/core
 CFLAGS+=	-I${ROOTDIR}/deps/pjrc

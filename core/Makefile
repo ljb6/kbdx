@@ -1,4 +1,5 @@
 include ../common.mk
+include ../testing.mk
 
 CFLAGS=			-std=c99 -Wall -Wextra -pedantic
 CFLAGS+=		-I.

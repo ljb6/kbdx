@@ -1,4 +1,5 @@
 include ../common.mk
+include ../testing.mk
 
 DEPS.binder_ffi= 	${COREDIR}/binder.o
 DEPS.binder_ffi+=	${COREDIR}/debouncer.o
@@ -15,6 +16,9 @@ HDRS.binder_ffi+=	${COREDIR}/rbuf.h
 HDRS.binder_ffi+=	${COREDIR}/kevent.h
 HDRS.binder_ffi+=	${COREDIR}/intent.h
 MFLAGS.binder_ffi+=	--include-static
+
+.PHONY: all
+all: build
 
 # create a fake binder.h file to trigger the generation of binder_ffi.c
 binder.h: ${COREDIR}/binder.h
