@@ -1,21 +1,16 @@
 (define-library (kbdx model)
   (export
-    bind-kc
-    bind-mo
-    bind-trns
-    bind-noop
+    make-binding
 
     model-reset!
     model-step!
-    model-init!
-    model-handle-in!)
+    model-init!)
 
   (import (scheme base)
           (scheme cxr)
           (srfi 1)
           (tmc)
           (kbdx event)
-          (kbdx keymap)
-          (kbdx validator))
+          (kbdx keymap))
 
-  (include "model/binder.scm"))
+  (include "model/binder-v1.scm"))

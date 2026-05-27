@@ -98,10 +98,10 @@
             (present? (hash-table-exists? pressed pk)))
        (when (not present?) (fw-violation! "bind without press"))
        (state-inc! pressed pk)))
-    ((on)
+    ((add)
      (state-inc! (state-layers st) (cadr act)))
-    ((off)
-     (state-dec! (state-layers st) (cadr act) "layer-off without layer-on"))
+    ((rem)
+     (state-dec! (state-layers st) (cadr act) "layer rem without add"))
     (else
      (fw-violation! "unsupported output action"))))
 
@@ -111,13 +111,13 @@
     (cond
       ((not st) (error "validator state not initialized"))
       ((not (ev-valid? ev))
-       (if (and (ev? ev) (eq? (ev-kind ev) 'in))
+       (if (and (ev? ev) (eq? (frame-kind ev) 'in))
            (env-violation!)
            (fw-violation! "malformed non-input event")))
       ((ev-in? ev)
-       (for-each (lambda (a) (process-in-action! a st)) (ev-actions ev)))
+       (for-each (lambda (a) (process-in-action! a st)) (frame-events ev)))
       ((ev-out? ev)
-       (for-each (lambda (a) (process-out-action! a st)) (ev-actions ev)))
+       (for-each (lambda (a) (process-out-action! a st)) (frame-events ev)))
       (else
        (fw-violation! "unsupported event kind")))))
 
@@ -147,11 +147,11 @@
              (fold-right
               (lambda (act acc)
                 (if (and (pair? act) (eq? (car act) 'down))
-                    (cons (act-bind (cadr act) 'B_SYN) acc)
+                    (cons (make-event 'bind (cadr act) 'B_SYN) acc)
                     acc))
               '()
-              (ev-actions ev))))
-        (and (pair? binds) (apply ev-out (ev-t ev) binds)))
+              (frame-events ev))))
+        (and (pair? binds) (make-frame 'out (frame-ts ev) binds)))
       #f))
 
 (define (make-stream-validator-task done-ch in-ch out-ch synth-event older-output?)
@@ -159,48 +159,48 @@
     (current-validator-state st)
     (let loop ((c-in 0) (c-out 0) (in-open #t) (out-open #t))
       (let* ((rin (if in-open (RECV in-ch c-in) (cons 'CLOSED c-in)))
-             (ev-in (car rin))
+             (in-frame (car rin))
              (nc-in (cdr rin))
              (rout (if out-open (RECV out-ch c-out) (cons 'CLOSED c-out)))
-             (ev-out (car rout))
+             (out-frame (car rout))
              (nc-out (cdr rout)))
         (cond
-          ((and (eq? ev-in 'CLOSED) (eq? ev-out 'CLOSED))
+          ((and (eq? in-frame 'CLOSED) (eq? out-frame 'CLOSED))
            (check-final! st)
            (CLOSE done-ch)
            (STOP))
-          ((eq? ev-in 'EMPTY)
+          ((eq? in-frame 'EMPTY)
            (AWAIT in-ch)
            (loop c-in c-out in-open out-open))
-          ((eq? ev-out 'EMPTY)
+          ((eq? out-frame 'EMPTY)
            (AWAIT out-ch)
            (loop c-in c-out in-open out-open))
           (else
-           (let ((in-ready? (and (not (eq? ev-in 'EMPTY))
-                                 (not (eq? ev-in 'CLOSED))))
-                 (out-ready? (and (not (eq? ev-out 'EMPTY))
-                                  (not (eq? ev-out 'CLOSED)))))
+           (let ((in-ready? (and (not (eq? in-frame 'EMPTY))
+                                 (not (eq? in-frame 'CLOSED))))
+                 (out-ready? (and (not (eq? out-frame 'EMPTY))
+                                  (not (eq? out-frame 'CLOSED)))))
              (cond
                ((and older-output?
                      in-ready?
                      out-ready?
-                     (< (ev-t ev-out) (ev-t ev-in)))
-                (check-event! st ev-out)
+                     (< (frame-ts out-frame) (frame-ts in-frame)))
+                (check-event! st out-frame)
                 (loop c-in
                       (if (number? nc-out) nc-out c-out)
                       in-open
-                      (and out-open (not (eq? ev-out 'CLOSED)))))
+                      (and out-open (not (eq? out-frame 'CLOSED)))))
                (else
                 (ASSERT (and in-ready? out-ready?)
                         "validator streams must advance in lockstep")
                 (when in-ready?
-                  (check-event! st ev-in)
+                  (check-event! st in-frame)
                   (when synth-event
-                    (let ((synth (synth-event ev-in)))
+                    (let ((synth (synth-event in-frame)))
                       (when synth (check-event! st synth)))))
                 (when out-ready?
-                  (check-event! st ev-out))
+                  (check-event! st out-frame))
 	                (loop (if (number? nc-in) nc-in c-in)
 	                      (if (number? nc-out) nc-out c-out)
-	                      (and in-open (not (eq? ev-in 'CLOSED)))
-	                      (and out-open (not (eq? ev-out 'CLOSED)))))))))))))
+	                      (and in-open (not (eq? in-frame 'CLOSED)))
+	                      (and out-open (not (eq? out-frame 'CLOSED)))))))))))))

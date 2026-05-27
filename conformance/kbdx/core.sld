@@ -1,9 +1,6 @@
 (define-library (kbdx core)
   (export
-    bind-kc
-    bind-mo
-    bind-trns
-    bind-noop
+    make-binding
 
     core-init!
     core-handle-in!)

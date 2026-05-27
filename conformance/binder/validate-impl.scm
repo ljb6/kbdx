@@ -6,8 +6,8 @@
         (tmc)
         (tmc chan)
         (tmc cli)
+        (kbdx adapter)
         (kbdx event)
-        (kbdx hid)
         (kbdx keymap)
         (kbdx model)
         (kbdx tmc)
@@ -17,14 +17,14 @@
 ;; Generic Validator Hooks
 ;; -----------------------------------------------------------------------------
 
-;; Hook required by validator integration; no-op for this harness.
+;; Hook required by validator integration; no-op for this validation check.
 (define (kb-repro-begin-execution!) #t)
 
 ;; Deterministic choice helper used by validator when choices exist.
 (define (kb-choose1 md options)
   (if (null? options) (error "kb-choose1: empty" md) (car options)))
 
-;; Event emission hook for debug pipelines; identity in this harness.
+;; Event emission hook for debug pipelines; identity in this validation check.
 (define (emit! ev) ev)
 
 ;; Trace push hook for debug pipelines; disabled here.
@@ -33,34 +33,8 @@
 ;; Trace init hook for debug pipelines; disabled here.
 (define (trace-init!) #t)
 
-;; Trace readback hook; no traces collected in this harness.
+;; Trace readback hook; no traces collected in this validation check.
 (define (trace->list) '())
-
-(define BINDER_TEST_LAYOUT_KCS
-  '((0 . KC_A)
-    (2 . KC_B)
-    (3 . KC_C)))
-
-(define (act->kevent-raw act)
-  (if (and (pair? act)
-           (or (eq? (car act) 'down) (eq? (car act) 'up)))
-      (+ (* 2 (cadr act))
-         (if (eq? (car act) 'down) 1 0))
-      #f))
-
-(define (intent->action intent)
-  (let* ((code (intent_keycode intent))
-         (kc (keycode->kc-symbol code)))
-    (ASSERT kc "not a mapped keycode")
-    (if (intent-press intent) (act-kc-down kc) (act-kc-up kc))))
-
-(define (drain-intent-actions intent-rbuf intent)
-  (let loop ((acc '()))
-    (if (intent_rbuf_pop intent-rbuf intent)
-        (if (= (intent-kind intent) INTENT_KIND_KEY)
-            (loop (cons (intent->action intent) acc))
-            (loop acc))
-        (reverse acc))))
 
 (define (kevent-rbuf-push-raw kevs raw)
   (let ((kev (kevent-make)))
@@ -75,7 +49,16 @@
   (let* ((bnd (binder_make))
          (kevs (kevent_rbuf_make 128))
          (ints (intent_rbuf_make 128))
-         (intent (intent-make)))
+         (intent (intent-make))
+         (intent->event-action
+          (make-intent->event-action intent-kind
+                                     intent-press
+                                     intent_keycode
+                                     intent_action_name_hash
+                                     intent_action_arg_u16
+                                     INTENT_KIND_KEY
+                                     INTENT_KIND_ACTION
+                                     (lambda (_hash) #f))))
     (ASSERT bnd "binder_make failed")
     (ASSERT kevs "kevent_rbuf_make failed")
     (ASSERT ints "intent_rbuf_make failed")
@@ -84,13 +67,13 @@
     (intent_rbuf_clear ints)
     (let loop ((cnt 0))
       (let* ((rec (RECV 'gen cnt))
-             (ev (car rec))
+             (frame (car rec))
              (next (cdr rec)))
         (cond
-          ((eq? ev 'EMPTY)
+          ((eq? frame 'EMPTY)
            (AWAIT 'gen)
            (loop cnt))
-          ((eq? ev 'CLOSED)
+          ((eq? frame 'CLOSED)
            (intent-destroy intent)
            (intent_rbuf_free ints)
            (kevent_rbuf_free kevs)
@@ -104,19 +87,24 @@
                   (when raw
                     (ASSERT (kevent-rbuf-push-raw kevs raw)
                             "kevent_rbuf_push failed"))))
-              (ev-actions ev))
+              (frame-events frame))
             (binder_update bnd kevs ints)
-            (let ((out-actions (drain-intent-actions ints intent)))
-              (ASSERT (not (null? out-actions)) "SUT produced empty output event")
-              (let ((out (apply ev-out (ev-t ev) out-actions)))
+            (let ((out-actions
+                   (drain-intent-actions intent_rbuf_pop
+                                         ints
+                                         intent
+                                         intent->event-action)))
+              (let ((out (make-frame 'out (frame-ts frame) out-actions)))
                 (SEND 'out out))
               (loop (if (number? next) next cnt)))))))))
 
 ;; Input generator for this validation scenario.
 (define (gen-task)
-  (let ((events (list (ev-in 0 (act-pk-down 0) (act-pk-down 2))
-                      (ev-in 1 (act-pk-up 2))
-                      (ev-in 2 (act-pk-down 3)))))
+  (let ((events (list (make-frame 'in 0
+                                  (list (make-event 'down 0)
+                                        (make-event 'down 2)))
+                      (make-frame 'in 1 (list (make-event 'up 2)))
+                      (make-frame 'in 2 (list (make-event 'down 3))))))
     (for-each (lambda (ev) (SEND 'gen ev)) events)
     (CLOSE 'gen)
     (STOP)))
@@ -131,12 +119,10 @@
 (CHAN 'out 'BCAST)
 ;; Completion channel signaled by validator.
 (CHAN 'done)
-;; Spawn non-preemptible generator.
-(SPAWN (non-preemptible gen-task))
-;; Spawn non-preemptible system-under-test task.
-(SPAWN (non-preemptible out-task))
-;; Spawn non-preemptible validator task.
-(SPAWN (non-preemptible validator-task))
+;; Start non-preemptible tasks.
+(START-TASK gen-task)
+(START-TASK out-task)
+(START-TASK validator-task)
 ;; Validation succeeds once validator reaches final state.
 (POSTCONDITION
   (eq? (RECV 'done) 'CLOSED))
@@ -145,7 +131,7 @@
 (define dso
   #f)
 
-;; CLI entrypoint: run full model-checker exploration for this harness.
+;; CLI entrypoint: run full model-checker exploration for this validation check.
 (with-cli/rest
   rest
   (when (not (= (length rest) 1))

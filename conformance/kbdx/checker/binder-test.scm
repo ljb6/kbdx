@@ -24,12 +24,12 @@
 (define (stub-core-handle-in! ev)
   ;; log handled inputs and emit two output events
   (WRITE 'handled (cons ev (READ 'handled)))
-  (emit! (ev-out (ev-t ev) (act-kc-down 'KC_A)))
-  (emit! (ev-out (ev-t ev) (act-kc-up 'KC_A))))
+  (emit! (make-frame 'out (frame-ts ev) (list (make-event 'down 'KC_A))))
+  (emit! (make-frame 'out (frame-ts ev) (list (make-event 'up 'KC_A)))))
 
 (define (stub-generator in-core)
   (ATOMIC
-    (SEND in-core (ev-in 1 (act-pk-down 1)))
+    (SEND in-core (make-frame 'in 1 (list (make-event 'down 1))))
     (CLOSE in-core)
     (STOP)))
 
@@ -54,11 +54,11 @@
     (let ((out (drain-queue 'out-check)))
       (ASSERT (READ 'core-init) "core-init! should run once")
       (ASSERT (equal? (reverse (READ 'handled))
-                      (list (ev-in 1 (act-pk-down 1))))
+                      (list (make-frame 'in 1 (list (make-event 'down 1)))))
               "core sees the input event")
       (ASSERT (equal? out
-                      (list (ev-out 1 (act-kc-down 'KC_A))
-                            (ev-out 1 (act-kc-up 'KC_A))))
+                      (list (make-frame 'out 1 (list (make-event 'down 'KC_A)))
+                            (make-frame 'out 1 (list (make-event 'up 'KC_A)))))
               "binder forwards emit! via out-check")
       (ASSERT (eq? (RECV 'out-check) 'CLOSED) "out-check is closed")
       #t))

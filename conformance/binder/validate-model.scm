@@ -14,14 +14,14 @@
 ;; Generic Validator Hooks
 ;; -----------------------------------------------------------------------------
 
-;; Hook required by validator integration; no-op for this harness.
+;; Hook required by validator integration; no-op for this validation check.
 (define (kb-repro-begin-execution!) #t)
 
 ;; Deterministic choice helper used by validator when choices exist.
 (define (kb-choose1 md options)
   (if (null? options) (error "kb-choose1: empty" md) (car options)))
 
-;; Event emission hook for debug pipelines; identity in this harness.
+;; Event emission hook for debug pipelines; identity in this validation check.
 (define (emit! ev) ev)
 
 ;; Trace push hook for debug pipelines; disabled here.
@@ -30,19 +30,19 @@
 ;; Trace init hook for debug pipelines; disabled here.
 (define (trace-init!) #t)
 
-;; Trace readback hook; no traces collected in this harness.
+;; Trace readback hook; no traces collected in this validation check.
 (define (trace->list) '())
 
-(define BINDER_TEST_LAYOUT_KCS
-  '((0 . KC_A)
-    (2 . KC_B)
-    (3 . KC_C)))
+(define BINDER_TEST_LAYOUT_BINDINGS
+  (list (cons 0 (make-binding 'kc 'KC_A))
+        (cons 2 (make-binding 'kc 'KC_B))
+        (cons 3 (make-binding 'kc 'KC_C))))
 
 (define (make-binder-test-keymap)
   (fold (lambda (entry km)
-          (keymap-bind km 0 (car entry) (bind-kc (cdr entry))))
+          (keymap-bind km 0 (car entry) (cdr entry)))
         (keymap-empty)
-        BINDER_TEST_LAYOUT_KCS))
+        BINDER_TEST_LAYOUT_BINDINGS))
 
 ;; Model output task: run pure model for the fixed validation input stream.
 (define (out-task)
@@ -50,32 +50,26 @@
     (model-reset! model-km)
     (let loop ((cnt 0))
       (let* ((rec (RECV 'gen cnt))
-             (ev (car rec))
+             (frame (car rec))
              (next (cdr rec)))
         (cond
-          ((eq? ev 'EMPTY)
+          ((eq? frame 'EMPTY)
            (AWAIT 'gen)
            (loop cnt))
-          ((eq? ev 'CLOSED)
+          ((eq? frame 'CLOSED)
            (CLOSE 'out)
            (STOP))
           (else
-            (let* ((r (model-step! (list ev)))
-                   (status (vector-ref r 0))
-                   (outs (vector-ref r 1))
-                   (msg (vector-ref r 2)))
-              (cond
-                ((eq? status 'ok)
-                 (for-each (lambda (e) (SEND 'out e)) outs)
-                 (loop (if (number? next) next cnt)))
-                (else
-                  (error "model failure" status msg))))))))))
+            (SEND 'out (model-step! frame))
+            (loop (if (number? next) next cnt))))))))
 
 ;; Input generator for this validation scenario.
 (define (gen-task)
-  (let ((events (list (ev-in 0 (act-pk-down 0) (act-pk-down 2))
-                      (ev-in 1 (act-pk-up 2))
-                      (ev-in 2 (act-pk-down 3)))))
+  (let ((events (list (make-frame 'in 0
+                                  (list (make-event 'down 0)
+                                        (make-event 'down 2)))
+                      (make-frame 'in 1 (list (make-event 'up 2)))
+                      (make-frame 'in 2 (list (make-event 'down 3))))))
     (for-each (lambda (ev) (SEND 'gen ev)) events)
     (CLOSE 'gen)
     (STOP)))
@@ -90,15 +84,13 @@
 (CHAN 'out 'BCAST)
 ;; Completion channel signaled by validator.
 (CHAN 'done)
-;; Spawn generator.
-(SPAWN gen-task)
-;; Spawn non-preemptible model output task.
-(SPAWN (non-preemptible out-task))
-;; Spawn non-preemptible validator task.
-(SPAWN (non-preemptible validator-task*))
+;; Start non-preemptible tasks.
+(START-TASK gen-task)
+(START-TASK out-task)
+(START-TASK validator-task*)
 ;; Validation succeeds once validator reaches final state.
 (POSTCONDITION
   (eq? (RECV 'done) 'CLOSED))
 
-;; CLI entrypoint: run full model-checker exploration for this harness.
+;; CLI entrypoint: run full model-checker exploration for this validation check.
 (with-cli (EXPLORE))
