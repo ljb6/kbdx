@@ -4,7 +4,7 @@ include ../testing.mk
 all: test
 
 test:
-	@${MAKE} -C ergodox test
+	@${MAKE} -C ergodox_ps2 test
 
 clean:
-	@${MAKE} -C ergodox clean
+	@${MAKE} -C ergodox_ps2 clean

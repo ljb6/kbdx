@@ -100,7 +100,7 @@ struct fixed_cstate {
 };
 
 /* Firmware state preallocated in .bss reduces stack pressure. Use
- * `make -C keyboards/ergodox size` to inspect the section table and track the
+ * `make -C keyboards/ergodox_ps2 size` to inspect the section table and track the
  * resulting RAM footprint. */
 static byte_rbuf g_ps2buf;
 static uint8_t g_ps2buf_storage[8];
