@@ -1,0 +1,13 @@
+diff --git a/core/binder.c b/core/binder.c
+index 761f935..ab281bf 100644
+--- a/core/binder.c
++++ b/core/binder.c
+@@ -103,7 +103,7 @@ resolve_binding(struct binder *bnd, uint8_t kidx, struct binding *out)
+ {
+     if (!out)
+         return false;
+-    const struct binding *src = keymap_lookup(binder_layer(bnd), kidx);
++    const struct binding *src = keymap_lookup(0, kidx);
+     if (!src)
+         return false;
+     storage_read(out, src, sizeof(*out));

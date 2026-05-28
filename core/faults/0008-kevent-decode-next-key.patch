@@ -1,0 +1,11 @@
+diff --git a/core/kevent.c b/core/kevent.c
+index 6ab2c99..dd07918 100644
+--- a/core/kevent.c
++++ b/core/kevent.c
+@@ -26,5 +26,5 @@ kevent_press(kevent kv)
+ uint8_t
+ kevent_kidx(kevent kv)
+ {
+-    return kv.v >> 1;
++    return (uint8_t)((kv.v >> 1) + 1);
+ }

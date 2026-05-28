@@ -1,0 +1,13 @@
+diff --git a/core/binder.c b/core/binder.c
+index 761f935..daea784 100644
+--- a/core/binder.c
++++ b/core/binder.c
+@@ -296,7 +296,7 @@ layer_momentary(struct binder *bnd, bool press, action_arg arg)
+     if (press) {
+         binder_set_laymask(bnd, bnd->laymask | bit);
+     } else {
+-        binder_set_laymask(bnd, bnd->laymask & ~bit);
++        return;
+     }
+ }
+ 

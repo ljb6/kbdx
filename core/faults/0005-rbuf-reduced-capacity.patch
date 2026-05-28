@@ -1,0 +1,13 @@
+diff --git a/core/rbuf.c b/core/rbuf.c
+index 738bdfd..ab8faf7 100644
+--- a/core/rbuf.c
++++ b/core/rbuf.c
+@@ -87,7 +87,7 @@ rbuf_push(struct rbuf *rb, const void *elem)
+ {
+     const uint8_t size = rb->size;
+     uint8_t nhead      = next_index(rb, rb->head);
+-    bool full          = (rb->tail == nhead);
++    bool full          = (rb->tail == next_index(rb, nhead));
+     if (full)
+         return false;
+ 

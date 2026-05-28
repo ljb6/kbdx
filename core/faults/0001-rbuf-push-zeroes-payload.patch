@@ -1,0 +1,14 @@
+diff --git a/core/rbuf.c b/core/rbuf.c
+index 738bdfd..510e3dc 100644
+--- a/core/rbuf.c
++++ b/core/rbuf.c
+@@ -92,7 +92,8 @@ rbuf_push(struct rbuf *rb, const void *elem)
+     if (full)
+         return false;
+ 
+-    memcpy(rb->buf + ((size_t)rb->head * (size_t)size), elem, size);
++    (void)elem;
++    memset(rb->buf + ((size_t)rb->head * (size_t)size), 0, size);
+     rb->head = nhead;
+     return true;
+ }
