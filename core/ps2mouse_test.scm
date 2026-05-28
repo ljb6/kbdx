@@ -1,4 +1,7 @@
-(import (only (scheme base) error))
+(import (scheme base)
+        (scheme load)
+        (scheme process-context)
+        (scheme write))
 
 (define (load-harness-lib!)
   (let ((args (command-line)))

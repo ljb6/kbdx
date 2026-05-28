@@ -1,6 +1,7 @@
 (import (scheme base)
         (scheme cxr)
         (scheme load)
+        (scheme write)
         (srfi 1)
         (tmc)
         (tmc chan)

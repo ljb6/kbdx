@@ -17,7 +17,7 @@ LOCAL=		${ROOTDIR}/deps/local
 
 # Tools
 KBDX=		${ROOTDIR}/kbdx
-SCHEME=		${LOCAL}/bin/chibi-scheme ${SCMFLAGS} -q
+SCHEME=		${LOCAL}/bin/chibi-scheme ${SCMFLAGS}
 
 # Platform specific configuration
 UNAME=		$(shell uname)
