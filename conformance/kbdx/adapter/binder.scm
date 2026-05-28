@@ -1,10 +1,10 @@
 ;; Binder shim task: bridges generator -> core -> checker via channels.
 ;;
 ;; Role:
-;; - Reads input events from `in-core` channel (produced by the generator).
+;; - Reads input frames from `in-core` channel (produced by the generator).
 ;; - Calls the provided core hooks:
 ;;     * core-init  : thunk to initialize core state before the loop.
-;;     * core-handle-in!: procedure taking one input event; may call emit!.
+;;     * core-handle-in!: procedure taking one input frame; may call emit!.
 ;; - Rebinds global emit! so any emit! from the core is forwarded to the
 ;;   `out-check` channel for the checker to consume.
 ;; - On channel close, it closes `out-check` and stops (checker will close done).
@@ -17,12 +17,12 @@
 (define (binder-task core-init core-handle-in! in-core out-check)
   (core-init)
   (let loop ()
-    (let ((ev (RECV in-core)))
+    (let ((frame (RECV in-core)))
       (cond
-        ((eq? ev 'EMPTY)
+        ((eq? frame 'EMPTY)
          (AWAIT in-core)
          (loop))
-        ((eq? ev 'CLOSED)
+        ((eq? frame 'CLOSED)
          (CLOSE out-check)
          (STOP))
         (else
@@ -31,6 +31,6 @@
                  (lambda (e)
                    (SEND out-check e)
                    e))
-           (core-handle-in! ev)
+           (core-handle-in! frame)
            (set! emit! orig-emit))
          (loop))))))

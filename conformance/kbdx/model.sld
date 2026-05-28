@@ -13,4 +13,4 @@
           (kbdx event)
           (kbdx keymap))
 
-  (include "model/binder-v1.scm"))
+  (include "model/v1.scm"))

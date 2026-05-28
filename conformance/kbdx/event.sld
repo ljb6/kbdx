@@ -1,18 +1,18 @@
 (define-library (kbdx event)
   (export
-    ev-pk-min ev-pk-max
+    pk-min pk-max clock-modulus
     pk-valid? layer-valid? kc-valid? bind-valid?
     action-name-valid? action-arg-valid? ts-valid?
-    type? ensure-type
+    type? ensure-type tagged-list?
     make-frame make-event
-    ev? ev-in? ev-out?
+    filter-events observable-output
+    input-event? output-event?
+    frame? assert-frame
     frame-kind frame-ts frame-events
-	    event-op event-pk
-	    input-frame? output-frame?
-	    ev-in-down? ev-in-up? ev-pk
-    ev-valid? ev-assert-valid)
+    event-op event-pk
+    input-frame? output-frame?)
 
   (import (scheme base)
           (tmc)
           (scheme cxr))
-  (include "checker/event.scm"))
+  (include "event.scm"))

@@ -1,6 +1,8 @@
 include ../common.mk
 include ../testing.mk
 
+SCMFLAGS+=	-I${CURDIR}
+
 DEPS.binder_ffi= 	${COREDIR}/binder.o
 DEPS.binder_ffi+=	${COREDIR}/debouncer.o
 DEPS.binder_ffi+=	${COREDIR}/keycodes.o
@@ -15,6 +17,7 @@ HDRS.binder_ffi=	${COREDIR}/binder.h
 HDRS.binder_ffi+=	${COREDIR}/rbuf.h
 HDRS.binder_ffi+=	${COREDIR}/kevent.h
 HDRS.binder_ffi+=	${COREDIR}/intent.h
+HDRS.binder_ffi+=	${COREDIR}/now.h
 MFLAGS.binder_ffi+=	--include-static
 
 .PHONY: all
@@ -28,9 +31,32 @@ binder.h: ${COREDIR}/binder.h
 build: binder_ffi.${SOEXT}
 
 .PHONY: test
-test: build
+test: build validate-model validate-impl inner-check-v0 check
 	@${MAKE} -C kbdx/checker test
-	@${MAKE} -C binder test
+
+.PHONY: check
+check: build
+	@printf '  CONFORM\tbinder impl x model... '
+	$Q${SCHEME} conformance-test.scm -- ${CURDIR}/binder_ffi.${SOEXT}
+	@printf 'done\n'
+
+.PHONY: validate-impl
+validate-impl: build
+	@printf 'VALIDATE\tbinder impl... '
+	$Q${SCHEME} validate-impl.scm -- ${CURDIR}/binder_ffi.${SOEXT}
+	@printf 'done\n'
+
+.PHONY: validate-model
+validate-model:
+	@printf 'VALIDATE\tbinder model... '
+	$Q${SCHEME} validate-model.scm
+	@printf 'done\n'
+
+.PHONY: inner-check-v0
+inner-check-v0:
+	@printf '  CONFORM\tbinder model-v0 x model-v1... '
+	$Q${SCHEME} inner-conformance-v0.scm
+	@printf 'done\n'
 
 .PHONY: clean
 clean:

@@ -4,8 +4,8 @@
         (tmc)
         (tmc chan)
         (tmc cli)
-        (kbdx adapter)
-        (kbdx choice)
+        (kbdx checker stream)
+        (kbdx checker choice)
         (kbdx event)
         (kbdx keymap)
         (prefix (kbdx model v0) gld:)
@@ -19,20 +19,14 @@
 ;; This check compares two Scheme binder models against the old v0 input and
 ;; binding vocabulary:
 ;;
-;; - GLD is the frozen pre-extension model in `binder-v0.scm`.
-;; - SUT is the active model in `binder-v1.scm`.
+;; - GLD is the frozen pre-extension model in `(kbdx model v0)`.
+;; - SUT is the active model in `(kbdx model v1)`.
 ;;
 ;; At the commit that introduces this file both models are identical. That looks
 ;; boring, but it creates a useful compatibility oracle for future binder work:
-;; once `binder-v1.scm` grows new behavior, this check keeps the old behavior
+;; once `v1.scm` grows new behavior, this check keeps the old behavior
 ;; pinned. It should continue to pass as long as old key/layer semantics remain
 ;; a conservative subset of the active model.
-
-;; Receive one event pair from golden/sut channels at a shared count.
-(define (recv-pair count)
-  (let ((g (RECV 'gld count))
-        (s (RECV 'sut count)))
-    (values g s)))
 
 ;; Upper bound for simultaneously pressed keys in generated inputs.
 (define ABSOLUTE_MAX_ACTIVE_FINGERS 2)
@@ -95,17 +89,17 @@
 ;; Algorithm:
 ;; 1. Emit one press-only input frame with 1..N fresh keys.
 ;; 2. Repeat X times: release 0..K currently pressed keys, then press 0..(N-K)
-;;    fresh keys, never duplicating currently pressed keys, and emit one event.
+;;    fresh keys, never duplicating currently pressed keys, and emit one frame.
 ;; 3. On the last transition, force a full release of all pressed keys.
 (define (gen-task)
   (let* ((n-cap (active-finger-cap))
          (initial-count (choose-int 1 n-cap))
          (initial-downs (choose-distinct-keys initial-count BINDER_TEST_LAYOUT_PKS))
-         (first-ev (make-frame 'in 0
-                               (map (lambda (pk) (make-event 'down pk))
-                                    initial-downs)))
+         (first-frame (make-frame 'in 0
+                                  (map (lambda (pk) (make-event 'down pk))
+                                       initial-downs)))
          (rounds (generator-transition-limit)))
-    (SEND 'gen first-ev)
+    (SEND 'gen first-frame)
     (let loop ((ts 1) (pressed initial-downs) (remaining rounds))
       (if (= remaining 0)
           (begin
@@ -133,20 +127,20 @@
                                '()
                                (choose-distinct-keys press-count
                                                      available-downs)))
-                 (ev (make-frame 'in ts
-                                 (append
-                                  (map (lambda (pk) (make-event 'up pk))
-                                       to-release)
-                                  (map (lambda (pk) (make-event 'down pk))
-                                       to-press))))
+                 (frame (make-frame 'in ts
+                                    (append
+                                     (map (lambda (pk) (make-event 'up pk))
+                                          to-release)
+                                     (map (lambda (pk) (make-event 'down pk))
+                                          to-press))))
                  (next-pressed (append to-press after-release)))
-            (SEND 'gen ev)
+            (SEND 'gen frame)
             (loop (+ ts 1) next-pressed (- remaining 1)))))))
 
-;; Pairwise matcher: compare normalized golden and sut outputs event-by-event.
+;; Pairwise matcher: compare normalized golden and sut output frames.
 (define (matcher-task)
   (let loop ((count 0))
-    (let-values (((eg es) (recv-pair count)))
+    (let-values (((eg es) (recv-pair 'gld 'sut count)))
       (let ((count-s (cdr es))
             (count-g (cdr eg))
             (evs (car es))
@@ -165,8 +159,8 @@
             (ASSERT (and (not (eq? evg 'CLOSED))
                          (not (eq? evs 'CLOSED)))
                     "no chan should be closed")
-            (let ((egx (filter-actions evg 'bind 'down 'up 'add 'rem))
-                  (esx (filter-actions evs 'bind 'down 'up 'add 'rem)))
+            (let ((egx (filter-events evg 'bind 'down 'up 'add 'rem))
+                  (esx (filter-events evs 'bind 'down 'up 'add 'rem)))
               (ASSERT (= count-s count-g) "counts do not match")
               (ASSERT (= count-s (+ count 1)) "count unexpected")
               (ASSERT (equal? egx esx) "matcher: gld vs sut")
@@ -174,9 +168,9 @@
 
 ;; Broadcast input channel consumed by both model tasks.
 (CHAN 'gen 'BCAST)
-;; Broadcast output channel for golden model events.
+;; Broadcast output channel for golden model frames.
 (CHAN 'gld 'BCAST)
-;; Broadcast output channel for SUT model events.
+;; Broadcast output channel for SUT model frames.
 (CHAN 'sut 'BCAST)
 ;; Completion channel used by matcher to signal finished comparison.
 (CHAN 'done)

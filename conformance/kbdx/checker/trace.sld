@@ -1,4 +1,4 @@
-(define-library (kbdx trace)
+(define-library (kbdx checker trace)
   (export
     trace-init!
     trace-push!
@@ -7,4 +7,4 @@
   (import (scheme base)
           (tmc))
 
-  (include "checker/trace.scm"))
+  (include "trace.scm"))

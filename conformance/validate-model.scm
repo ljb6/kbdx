@@ -8,7 +8,7 @@
         (kbdx keymap)
         (kbdx model)
         (kbdx tmc)
-        (kbdx validator))
+        (kbdx checker validator))
 
 ;; -----------------------------------------------------------------------------
 ;; Generic Validator Hooks
@@ -22,10 +22,10 @@
   (if (null? options) (error "kb-choose1: empty" md) (car options)))
 
 ;; Event emission hook for debug pipelines; identity in this validation check.
-(define (emit! ev) ev)
+(define (emit! frame) frame)
 
 ;; Trace push hook for debug pipelines; disabled here.
-(define (trace-push! ev) #t)
+(define (trace-push! frame) #t)
 
 ;; Trace init hook for debug pipelines; disabled here.
 (define (trace-init!) #t)
@@ -70,7 +70,7 @@
                                         (make-event 'down 2)))
                       (make-frame 'in 1 (list (make-event 'up 2)))
                       (make-frame 'in 2 (list (make-event 'down 3))))))
-    (for-each (lambda (ev) (SEND 'gen ev)) events)
+    (for-each (lambda (frame) (SEND 'gen frame)) events)
     (CLOSE 'gen)
     (STOP)))
 

@@ -2,7 +2,7 @@ include ../../../common.mk
 include ../../../testing.mk
 
 SCMFLAGS+=	-I${CURDIR}/../..
-TESTS=		event-test.scm binder-test.scm
+TESTS=		../event-test.scm ../adapter/binder-test.scm
 
 .PHONY: test
 all: test

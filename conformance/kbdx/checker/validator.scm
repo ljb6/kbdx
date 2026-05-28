@@ -8,10 +8,10 @@
 ;; Public entrypoints:
 ;; - make-validator-state / current-validator-state: create/use a state record
 ;; - validator-init!: convenience to install a fresh state in the parameter
-;; - check-event!: validate a single event (signature: (st ev) or just ev
+;; - check-frame!: validate one frame (signature: (st frame) or just frame
 ;;   if current-validator-state is set)
 ;; - check-final!: verify balanced state at end (st optional)
-;; - emit!: emits through check-event! if state bound, then traces
+;; - emit!: emits through check-frame! if state bound, then traces
 
 ;; Hash function tuned for simple key types used here.
 (define (state-hash k)
@@ -66,9 +66,9 @@
 (define (fw-violation! msg)
   (error msg))
 
-(define (process-in-action! act st)
-  (let ((op (car act))
-        (pk (cadr act)))
+(define (process-input-event! event st)
+  (let ((op (car event))
+        (pk (cadr event)))
     (cond
       ((eq? op 'down)
        (let ((pressed (state-pressed st)))
@@ -84,42 +84,44 @@
              (fw-violation! "missing bind in press interval"))
            (hash-table-delete! pressed pk))))
       (else
-       (fw-violation! "unsupported input action")))))
+       (fw-violation! "unsupported input event")))))
 
-(define (process-out-action! act st)
-  (case (car act)
+(define (process-output-event! event st)
+  (case (car event)
     ((down)
-     (state-inc! (state-outs st) (cadr act)))
+     (state-inc! (state-outs st) (cadr event)))
     ((up)
-     (state-dec! (state-outs st) (cadr act) "output up without down"))
+     (state-dec! (state-outs st) (cadr event) "output up without down"))
     ((bind)
-     (let* ((pk (cadr act))
+     (let* ((pk (cadr event))
             (pressed (state-pressed st))
             (present? (hash-table-exists? pressed pk)))
        (when (not present?) (fw-violation! "bind without press"))
        (state-inc! pressed pk)))
     ((add)
-     (state-inc! (state-layers st) (cadr act)))
+     (state-inc! (state-layers st) (cadr event)))
     ((rem)
-     (state-dec! (state-layers st) (cadr act) "layer rem without add"))
+     (state-dec! (state-layers st) (cadr event) "layer rem without add"))
     (else
-     (fw-violation! "unsupported output action"))))
+     (fw-violation! "unsupported output event"))))
 
-(define (check-event! st-or-ev ev-or-void)
-  (let* ((st (if (eq? ev-or-void #f) (current-validator-state) st-or-ev))
-         (ev (if (eq? ev-or-void #f) st-or-ev ev-or-void)))
+(define (check-frame! st-or-frame frame-or-void)
+  (let* ((st (if (eq? frame-or-void #f) (current-validator-state) st-or-frame))
+         (frame (if (eq? frame-or-void #f) st-or-frame frame-or-void)))
     (cond
       ((not st) (error "validator state not initialized"))
-      ((not (ev-valid? ev))
-       (if (and (ev? ev) (eq? (frame-kind ev) 'in))
+      ((not (frame? frame))
+       (if (and (tagged-list? frame) (eq? (frame-kind frame) 'in))
            (env-violation!)
-           (fw-violation! "malformed non-input event")))
-      ((ev-in? ev)
-       (for-each (lambda (a) (process-in-action! a st)) (frame-events ev)))
-      ((ev-out? ev)
-       (for-each (lambda (a) (process-out-action! a st)) (frame-events ev)))
+           (fw-violation! "malformed non-input frame")))
+      ((input-frame? frame)
+       (for-each (lambda (event) (process-input-event! event st))
+                 (frame-events frame)))
+      ((output-frame? frame)
+       (for-each (lambda (event) (process-output-event! event st))
+                 (frame-events frame)))
       (else
-       (fw-violation! "unsupported event kind")))))
+       (fw-violation! "unsupported frame kind")))))
 
 (define (check-final! . maybe-st)
   (let ((st (if (null? maybe-st) (current-validator-state) (car maybe-st))))
@@ -135,26 +137,26 @@
         (fw-violation! "unbalanced layers at end-of-trace"))
       #t)))
 
-(define (emit! ev)
+(define (emit! frame)
   (let ((st (current-validator-state)))
-    (when st (check-event! st ev)))
-  (trace-push! ev)
-  ev)
+    (when st (check-frame! st frame)))
+  (trace-push! frame)
+  frame)
 
-(define (input->synthetic-bind-event ev)
-  (if (and (ev? ev) (ev-in? ev))
+(define (input->synthetic-bind-frame frame)
+  (if (input-frame? frame)
       (let ((binds
              (fold-right
-              (lambda (act acc)
-                (if (and (pair? act) (eq? (car act) 'down))
-                    (cons (make-event 'bind (cadr act) 'B_SYN) acc)
+              (lambda (event acc)
+                (if (and (pair? event) (eq? (car event) 'down))
+                    (cons (make-event 'bind (cadr event) 'B_SYN) acc)
                     acc))
               '()
-              (frame-events ev))))
-        (and (pair? binds) (make-frame 'out (frame-ts ev) binds)))
+              (frame-events frame))))
+        (and (pair? binds) (make-frame 'out (frame-ts frame) binds)))
       #f))
 
-(define (make-stream-validator-task done-ch in-ch out-ch synth-event older-output?)
+(define (make-stream-validator-task done-ch in-ch out-ch synth-frame older-output?)
   (let ((st (make-validator-state)))
     (current-validator-state st)
     (let loop ((c-in 0) (c-out 0) (in-open #t) (out-open #t))
@@ -185,7 +187,7 @@
                      in-ready?
                      out-ready?
                      (< (frame-ts out-frame) (frame-ts in-frame)))
-                (check-event! st out-frame)
+                (check-frame! st out-frame)
                 (loop c-in
                       (if (number? nc-out) nc-out c-out)
                       in-open
@@ -194,12 +196,12 @@
                 (ASSERT (and in-ready? out-ready?)
                         "validator streams must advance in lockstep")
                 (when in-ready?
-                  (check-event! st in-frame)
-                  (when synth-event
-                    (let ((synth (synth-event in-frame)))
-                      (when synth (check-event! st synth)))))
+                  (check-frame! st in-frame)
+                  (when synth-frame
+                    (let ((synth (synth-frame in-frame)))
+                      (when synth (check-frame! st synth)))))
                 (when out-ready?
-                  (check-event! st out-frame))
+                  (check-frame! st out-frame))
 	                (loop (if (number? nc-in) nc-in c-in)
 	                      (if (number? nc-out) nc-out c-out)
 	                      (and in-open (not (eq? in-frame 'CLOSED)))

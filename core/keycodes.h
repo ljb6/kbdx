@@ -26,10 +26,7 @@ struct binding {
     union {
         uint8_t keycode;
         uint8_t mods;
-        struct {
-            action_fn fn;
-            action_arg arg;
-        } action;
+        struct action action;
     } v;
 };
 
@@ -147,9 +144,13 @@ enum modifier_bits {
     ((struct binding){                                                         \
         .kind     = BINDING_ACTION,                                            \
         BINDING_NAME_INIT(#func)                                               \
-        .v.action = {.fn = (func), .arg = (action_arg){.u16 = argval}}})
+        .v.action = {.fn = (func),                                             \
+                     .arg = (action_arg){.u16 = argval},                       \
+                     BINDING_NAME_INIT(#func)}})
 #define BIND_INTERNAL(func, argval)                                            \
     ((struct binding){                                                         \
         .kind     = BINDING_INTERNAL,                                          \
         BINDING_NAME_INIT(#func)                                               \
-        .v.action = {.fn = (func), .arg = (action_arg){.u16 = argval}}})
+        .v.action = {.fn = (func),                                             \
+                     .arg = (action_arg){.u16 = argval},                       \
+                     BINDING_NAME_INIT(#func)}})

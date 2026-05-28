@@ -4,28 +4,22 @@
         (tmc)
         (tmc report)
         (tmc chan)
+        (kbdx adapter binder)
+        (kbdx checker validator)
+        (kbdx event)
         (kbdx tmc))
-
-;; White-box includes to avoid library path issues in tests.
-(include "event.scm")
 
 ;; Stub validator interface pieces binder depends on.
 (define (kb-assert cnd msg) (ASSERT cnd msg))
 
-;; Placeholder emit! overwritten by binder when handling events.
-(define (emit! ev)
-  (error "emit! should be wrapped by binder" ev))
-
-(include "binder.scm")
-
 (define (stub-core-init)
   (WRITE 'core-init #t))
 
-(define (stub-core-handle-in! ev)
-  ;; log handled inputs and emit two output events
-  (WRITE 'handled (cons ev (READ 'handled)))
-  (emit! (make-frame 'out (frame-ts ev) (list (make-event 'down 'KC_A))))
-  (emit! (make-frame 'out (frame-ts ev) (list (make-event 'up 'KC_A)))))
+(define (stub-core-handle-in! frame)
+  ;; log handled inputs and emit two output frames
+  (WRITE 'handled (cons frame (READ 'handled)))
+  (emit! (make-frame 'out (frame-ts frame) (list (make-event 'down 'KC_A))))
+  (emit! (make-frame 'out (frame-ts frame) (list (make-event 'up 'KC_A)))))
 
 (define (stub-generator in-core)
   (ATOMIC
@@ -55,7 +49,7 @@
       (ASSERT (READ 'core-init) "core-init! should run once")
       (ASSERT (equal? (reverse (READ 'handled))
                       (list (make-frame 'in 1 (list (make-event 'down 1)))))
-              "core sees the input event")
+              "core sees the input frame")
       (ASSERT (equal? out
                       (list (make-frame 'out 1 (list (make-event 'down 'KC_A)))
                             (make-frame 'out 1 (list (make-event 'up 'KC_A)))))

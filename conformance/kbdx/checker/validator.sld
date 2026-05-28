@@ -1,7 +1,7 @@
-(define-library (kbdx validator)
+(define-library (kbdx checker validator)
   (export
     emit!
-    input->synthetic-bind-event
+    input->synthetic-bind-frame
     make-stream-validator-task)
 
   (import (scheme base)
@@ -12,6 +12,6 @@
           (tmc core)
           (tmc chan)
           (kbdx event)
-          (kbdx trace))
+          (kbdx checker trace))
 
-  (include "checker/validator.scm"))
+  (include "validator.scm"))

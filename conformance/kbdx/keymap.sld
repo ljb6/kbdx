@@ -6,4 +6,4 @@
 
   (import (scheme base)
           (srfi 1))
-  (include "checker/keymap.scm"))
+  (include "keymap.scm"))

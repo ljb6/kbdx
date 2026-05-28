@@ -42,5 +42,28 @@ intent_keycode(const struct intent *in)
 {
     return in ? in->v.keycode : 0;
 }
+static inline uint16_t
+intent_action_arg_u16(const struct intent *in)
+{
+    return in ? in->v.action.arg.u16 : 0;
+}
+static inline uint32_t
+intent_action_name_hash(const struct intent *in)
+{
+#if BINDING_NAMES
+    const char *s = in ? in->v.action.name : NULL;
+    uint32_t h    = 2166136261u;
+    if (!s)
+        return 0;
+    while (*s) {
+        h ^= (uint8_t)*s++;
+        h *= 16777619u;
+    }
+    return h;
+#else
+    (void)in;
+    return 0;
+#endif
+}
 
 DECL_RBUF(intent_rbuf, struct intent, INTENT_RBUF_LEN)

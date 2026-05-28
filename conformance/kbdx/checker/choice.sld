@@ -1,4 +1,4 @@
-(define-library (kbdx choice)
+(define-library (kbdx checker choice)
   (export
     choose-one
     choose-int
@@ -9,4 +9,4 @@
           (srfi 1)
           (tmc))
 
-  (include "checker/choice.scm"))
+  (include "choice.scm"))

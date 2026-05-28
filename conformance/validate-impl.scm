@@ -6,12 +6,12 @@
         (tmc)
         (tmc chan)
         (tmc cli)
-        (kbdx adapter)
+        (kbdx adapter ffi)
         (kbdx event)
         (kbdx keymap)
         (kbdx model)
         (kbdx tmc)
-        (kbdx validator))
+        (kbdx checker validator))
 
 ;; -----------------------------------------------------------------------------
 ;; Generic Validator Hooks
@@ -25,10 +25,10 @@
   (if (null? options) (error "kb-choose1: empty" md) (car options)))
 
 ;; Event emission hook for debug pipelines; identity in this validation check.
-(define (emit! ev) ev)
+(define (emit! frame) frame)
 
 ;; Trace push hook for debug pipelines; disabled here.
-(define (trace-push! ev) #t)
+(define (trace-push! frame) #t)
 
 ;; Trace init hook for debug pipelines; disabled here.
 (define (trace-init!) #t)
@@ -44,21 +44,21 @@
       (kevent-destroy kev)
       ok)))
 
-;; System-under-test task: feed kevents into core binder and emit resulting actions.
+;; System-under-test task: feed kevents into core binder and emit resulting events.
 (define (out-task)
   (let* ((bnd (binder_make))
          (kevs (kevent_rbuf_make 128))
          (ints (intent_rbuf_make 128))
          (intent (intent-make))
-         (intent->event-action
-          (make-intent->event-action intent-kind
-                                     intent-press
-                                     intent_keycode
-                                     intent_action_name_hash
-                                     intent_action_arg_u16
-                                     INTENT_KIND_KEY
-                                     INTENT_KIND_ACTION
-                                     (lambda (_hash) #f))))
+         (intent->event
+          (make-intent->event intent-kind
+                              intent-press
+                              intent_keycode
+                              intent_action_name_hash
+                              intent_action_arg_u16
+                              INTENT_KIND_KEY
+                              INTENT_KIND_ACTION
+                              (lambda (_hash) #f))))
     (ASSERT bnd "binder_make failed")
     (ASSERT kevs "kevent_rbuf_make failed")
     (ASSERT ints "intent_rbuf_make failed")
@@ -82,19 +82,19 @@
            (STOP))
           (else
             (for-each
-              (lambda (act)
-                (let ((raw (act->kevent-raw act)))
+              (lambda (event)
+                (let ((raw (input-event->kevent-raw event)))
                   (when raw
                     (ASSERT (kevent-rbuf-push-raw kevs raw)
                             "kevent_rbuf_push failed"))))
               (frame-events frame))
             (binder_update bnd kevs ints)
-            (let ((out-actions
-                   (drain-intent-actions intent_rbuf_pop
-                                         ints
-                                         intent
-                                         intent->event-action)))
-              (let ((out (make-frame 'out (frame-ts frame) out-actions)))
+            (let ((out-events
+                   (drain-intent-events intent_rbuf_pop
+                                        ints
+                                        intent
+                                        intent->event)))
+              (let ((out (make-frame 'out (frame-ts frame) out-events)))
                 (SEND 'out out))
               (loop (if (number? next) next cnt)))))))))
 
@@ -105,13 +105,13 @@
                                         (make-event 'down 2)))
                       (make-frame 'in 1 (list (make-event 'up 2)))
                       (make-frame 'in 2 (list (make-event 'down 3))))))
-    (for-each (lambda (ev) (SEND 'gen ev)) events)
+    (for-each (lambda (frame) (SEND 'gen frame)) events)
     (CLOSE 'gen)
     (STOP)))
 
 ;; Validator task wiring for implementation-only validation.
 (define (validator-task)
-  (make-stream-validator-task 'done 'gen 'out input->synthetic-bind-event #f))
+  (make-stream-validator-task 'done 'gen 'out input->synthetic-bind-frame #f))
 
 ;; Broadcast input channel consumed by implementation and validator.
 (CHAN 'gen 'BCAST)

@@ -5,4 +5,4 @@
   (import (scheme base)
           (scheme bitwise))
 
-  (include "checker/hash.scm"))
+  (include "hash.scm"))

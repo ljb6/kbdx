@@ -3,8 +3,8 @@
 (define (trace-init!)
   (INIT 'trace '()))
 
-(define (trace-push! ev)
-  (RMW (lambda (old new-ev) (cons new-ev old)) 'trace ev)
+(define (trace-push! frame)
+  (RMW (lambda (old new-frame) (cons new-frame old)) 'trace frame)
   #t)
 
 (define (trace->list)

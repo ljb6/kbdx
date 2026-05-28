@@ -6,8 +6,9 @@
         (tmc chan)
         (tmc cli)
         (tmc core)
-        (kbdx adapter)
-        (kbdx choice)
+        (kbdx adapter ffi)
+        (kbdx checker choice)
+        (kbdx checker stream)
         (kbdx event)
         (kbdx hash)
         (kbdx hid)
@@ -398,14 +399,14 @@
 ;; - `ints` is the firmware output ring buffer of binder intents.
 ;; - `intent` is a scratch object used while draining `ints`.
 ;;
-;; For each generated event we perform the same three steps the firmware would:
+;; For each generated frame we perform the same three steps the firmware would:
 ;;
-;; 1. Set the fake test clock to the event timestamp.
-;; 2. Encode every physical `(down pk)` / `(up pk)` action as a raw kevent.
+;; 1. Set the fake test clock to the frame timestamp.
+;; 2. Encode every physical `(down pk)` / `(up pk)` event as a raw kevent.
 ;; 3. Call `binder_update` and translate produced intents back into algebra
 ;;    events.
 ;;
-;; Empty `(in ts)` events are deliberately meaningful here. They do not enqueue a
+;; Empty `(in ts)` frames are deliberately meaningful here. They do not enqueue a
 ;; physical key transition, but they still set the clock and call
 ;; `binder_update`, so both sides must explicitly agree that nothing was emitted.
 (define (sut-task)
@@ -413,15 +414,15 @@
          (kevs (kevent_rbuf_make (sut-kevent-rbuf-cap)))
          (ints (intent_rbuf_make (sut-intent-rbuf-cap)))
          (intent (intent-make))
-         (intent->event-action
-          (make-intent->event-action intent-kind
-                                     intent-press
-                                     intent_keycode
-                                     intent_action_name_hash
-                                     intent_action_arg_u16
-                                     INTENT_KIND_KEY
-                                     INTENT_KIND_ACTION
-                                     action-name-from-hash)))
+         (intent->event
+          (make-intent->event intent-kind
+                              intent-press
+                              intent_keycode
+                              intent_action_name_hash
+                              intent_action_arg_u16
+                              INTENT_KIND_KEY
+                              INTENT_KIND_ACTION
+                              action-name-from-hash)))
     (ASSERT bnd "binder_make failed")
     (ASSERT kevs "kevent_rbuf_make failed")
     (ASSERT ints "intent_rbuf_make failed")
@@ -446,19 +447,19 @@
           (else
             (test_set_millis (frame-ts frame))
             (for-each
-              (lambda (act)
-                (let ((raw (act->kevent-raw act)))
+              (lambda (event)
+                (let ((raw (input-event->kevent-raw event)))
                   (when raw
                     (ASSERT (kevent-rbuf-push-raw kevs raw)
                             "kevent_rbuf_push failed"))))
               (frame-events frame))
             (binder_update bnd kevs ints)
-            (let ((out-actions
-                   (drain-intent-actions intent_rbuf_pop
-                                         ints
-                                         intent
-                                         intent->event-action)))
-              (let ((out (make-frame 'out (frame-ts frame) out-actions)))
+            (let ((out-events
+                   (drain-intent-events intent_rbuf_pop
+                                        ints
+                                        intent
+                                        intent->event)))
+              (let ((out (make-frame 'out (frame-ts frame) out-events)))
                 (SEND 'sut out))
               (loop (if (number? next) next cnt)))))))))
 
@@ -501,10 +502,10 @@
 ;; Algorithm:
 ;; 1) Emit one press-only input frame with 1..N fresh keys.
 ;; 2) Repeat X times: release 0..K currently pressed keys, then press 0..(N-K)
-;;    fresh keys (never duplicating currently pressed keys), and emit one event.
+;;    fresh keys (never duplicating currently pressed keys), and emit one frame.
 ;; 3) On the last transition, force a full release (all currently pressed keys).
-(define (send-events-and-stop events)
-  (for-each (lambda (ev) (SEND 'gen ev)) events)
+(define (send-frames-and-stop frames)
+  (for-each (lambda (frame) (SEND 'gen frame)) frames)
   (CLOSE 'gen)
   (STOP))
 
@@ -512,11 +513,11 @@
   (let* ((n-cap (active-finger-cap))
          (initial-count (choose-int 1 n-cap))
          (initial-downs (choose-distinct-keys initial-count BINDER_TEST_LAYOUT_PKS))
-         (first-ev (make-frame 'in 0
-                               (map (lambda (pk) (make-event 'down pk))
-                                    initial-downs)))
+         (first-frame (make-frame 'in 0
+                                  (map (lambda (pk) (make-event 'down pk))
+                                       initial-downs)))
          (rounds (generator-transition-limit)))
-    (SEND 'gen first-ev)
+    (SEND 'gen first-frame)
     (let loop ((ts 0) (pressed initial-downs) (remaining rounds))
       (if (= remaining 0)
           (begin
@@ -545,14 +546,14 @@
                                (choose-distinct-keys press-count
                                                      available-downs)))
                  (next-ts (advance-time ts))
-                 (ev (make-frame 'in next-ts
-                                 (append
-                                  (map (lambda (pk) (make-event 'up pk))
-                                       to-release)
-                                  (map (lambda (pk) (make-event 'down pk))
-                                       to-press))))
+                 (frame (make-frame 'in next-ts
+                                    (append
+                                     (map (lambda (pk) (make-event 'up pk))
+                                          to-release)
+                                     (map (lambda (pk) (make-event 'down pk))
+                                          to-press))))
                  (next-pressed (append to-press after-release)))
-            (SEND 'gen ev)
+            (SEND 'gen frame)
             (loop next-ts next-pressed (- remaining 1)))))))
 
 ;; Focused physical trace families.
@@ -565,7 +566,7 @@
   (let* ((pk (choose-one BINDER_TEST_LAYOUT_PKS))
          (scan-ts (advance-time 0))
          (release-ts (advance-time scan-ts)))
-    (send-events-and-stop
+    (send-frames-and-stop
       (list (make-frame 'in 0 (list (make-event 'down pk)))
             (make-frame 'in scan-ts '())
             (make-frame 'in release-ts (list (make-event 'up pk)))))))
@@ -575,7 +576,7 @@
          (second (choose-one (delete first BINDER_TEST_LAYOUT_PKS)))
          (second-ts (advance-time 0))
          (release-ts (advance-time second-ts)))
-    (send-events-and-stop
+    (send-frames-and-stop
       (list (make-frame 'in 0 (list (make-event 'down first)))
             (make-frame 'in second-ts (list (make-event 'down second)))
             (make-frame 'in release-ts
@@ -589,7 +590,7 @@
          (hold-release-ts (advance-time probe-up-ts))
          (base-probe-down-ts (advance-time hold-release-ts))
          (base-probe-up-ts (advance-time base-probe-down-ts)))
-    (send-events-and-stop
+    (send-frames-and-stop
       (list (make-frame 'in 0 (list (make-event 'down 7)))
             (make-frame 'in hold-ts '())
             (make-frame 'in probe-down-ts (list (make-event 'down 0)))
@@ -599,13 +600,13 @@
             (make-frame 'in base-probe-up-ts (list (make-event 'up 0)))))))
 
 (define (gen-one-output-task)
-  (send-events-and-stop
+  (send-frames-and-stop
     (list (make-frame 'in 0 (list (make-event 'down 0)))
           (make-frame 'in 1 (list (make-event 'up 0))))))
 
 (define (gen-buffer-pressure-task)
   (let ((keys '(0 2 3)))
-    (send-events-and-stop
+    (send-frames-and-stop
       (list (make-frame 'in 0
                         (map (lambda (pk) (make-event 'down pk)) keys))
             (make-frame 'in 1
@@ -619,7 +620,7 @@
       ((two-key) (gen-two-key-task))
       ((one-output) (gen-one-output-task))
       ((buffer-pressure) (gen-buffer-pressure-task))
-      (else (send-events-and-stop (list (make-frame 'in 0 '())))))))
+      (else (send-frames-and-stop (list (make-frame 'in 0 '())))))))
 
 ;; Pairwise matcher.
 ;;
@@ -665,13 +666,13 @@
 (define dylib
   #f)
 
-(define (emit! ev) ev)
+(define (emit! frame) frame)
 
 ;; Broadcast input channel consumed by both sut and golden tasks.
 (CHAN 'gen 'BCAST)
-;; Broadcast output channel for golden model events.
+;; Broadcast output channel for golden model frames.
 (CHAN 'gld 'BCAST)
-;; Broadcast output channel for SUT events.
+;; Broadcast output channel for SUT frames.
 (CHAN 'sut 'BCAST)
 ;; Completion channel used by matcher to signal finished comparison.
 (CHAN 'done)
