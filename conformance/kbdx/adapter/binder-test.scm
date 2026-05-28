@@ -23,7 +23,7 @@
 
 (define (stub-generator in-core)
   (ATOMIC
-    (SEND in-core (make-frame 'in 1 (list (make-event 'down 1))))
+    (SEND in-core (make-frame 'in 1 (list (make-event 'press 1))))
     (CLOSE in-core)
     (STOP)))
 
@@ -48,7 +48,7 @@
     (let ((out (drain-queue 'out-check)))
       (ASSERT (READ 'core-init) "core-init! should run once")
       (ASSERT (equal? (reverse (READ 'handled))
-                      (list (make-frame 'in 1 (list (make-event 'down 1)))))
+                      (list (make-frame 'in 1 (list (make-event 'press 1)))))
               "core sees the input frame")
       (ASSERT (equal? out
                       (list (make-frame 'out 1 (list (make-event 'down 'KC_A)))

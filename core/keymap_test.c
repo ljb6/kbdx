@@ -1,5 +1,5 @@
 #include "keymap.h"
-#include "kidx.h"
+#include "pk.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -41,18 +41,18 @@ main(void)
     assert(KEYMAP_SIZE == 128);
 
     /* Layer 0 bindings */
-    assert_binding(keymap_lookup(0, KIDX(0, 0)), K(KEY_A));
-    assert_action(keymap_lookup(0, KIDX(1, 0)), L(toggle, 1));
-    assert_binding(keymap_lookup(0, KIDX(2, 0)), K(KEY_B));
-    assert_binding(keymap_lookup(0, KIDX(3, 0)), K(KEY_C));
-    assert_binding(keymap_lookup(0, KIDX(0, 1)), M(MOD_SHIFT));
+    assert_binding(keymap_lookup(0, PK(0, 0)), K(KEY_A));
+    assert_action(keymap_lookup(0, PK(1, 0)), L(toggle, 1));
+    assert_binding(keymap_lookup(0, PK(2, 0)), K(KEY_B));
+    assert_binding(keymap_lookup(0, PK(3, 0)), K(KEY_C));
+    assert_binding(keymap_lookup(0, PK(0, 1)), M(MOD_SHIFT));
 
     /* Layer 1 overrides */
-    assert_binding(keymap_lookup(1, KIDX(0, 0)), K(KEY_F1));
-    assert_binding(keymap_lookup(1, KIDX(1, 0)), K(KEY_F2));
-    assert_binding(keymap_lookup(1, KIDX(2, 0)), K(KEY_F3));
-    assert_binding(keymap_lookup(1, KIDX(3, 0)), K(KEY_F4));
-    assert_binding(keymap_lookup(1, KIDX(0, 1)), N);
+    assert_binding(keymap_lookup(1, PK(0, 0)), K(KEY_F1));
+    assert_binding(keymap_lookup(1, PK(1, 0)), K(KEY_F2));
+    assert_binding(keymap_lookup(1, PK(2, 0)), K(KEY_F3));
+    assert_binding(keymap_lookup(1, PK(3, 0)), K(KEY_F4));
+    assert_binding(keymap_lookup(1, PK(0, 1)), N);
 
     puts("OK");
     return 0;

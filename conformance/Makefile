@@ -7,7 +7,7 @@ DEPS.binder_ffi= 	${COREDIR}/binder.o
 DEPS.binder_ffi+=	${COREDIR}/debouncer.o
 DEPS.binder_ffi+=	${COREDIR}/keycodes.o
 DEPS.binder_ffi+=	${COREDIR}/keymap.o
-DEPS.binder_ffi+=	${COREDIR}/kevent.o
+DEPS.binder_ffi+=	${COREDIR}/edge.o
 DEPS.binder_ffi+=	${COREDIR}/matrix.o
 DEPS.binder_ffi+=	${COREDIR}/now.o
 DEPS.binder_ffi+=	${COREDIR}/ps2dec.o
@@ -15,7 +15,7 @@ DEPS.binder_ffi+=	${COREDIR}/rbuf.o
 
 HDRS.binder_ffi=	${COREDIR}/binder.h
 HDRS.binder_ffi+=	${COREDIR}/rbuf.h
-HDRS.binder_ffi+=	${COREDIR}/kevent.h
+HDRS.binder_ffi+=	${COREDIR}/edge.h
 HDRS.binder_ffi+=	${COREDIR}/intent.h
 HDRS.binder_ffi+=	${COREDIR}/now.h
 MFLAGS.binder_ffi+=	--include-static

@@ -1,4 +1,4 @@
-#include "kevent.h"
+#include "edge.h"
 #include "matrix.h"
 
 #include <stdbool.h>
@@ -42,14 +42,14 @@ matrix_scan(struct cstate *cst)
  * -------------------------------------------------------------------------- */
 
 static size_t
-emit_events(kevent_rbuf *out, uint8_t col, uint8_t bits, bool press, size_t idx)
+emit_events(edge_rbuf *out, uint8_t col, uint8_t bits, bool press, size_t idx)
 {
     for (uint8_t row = 0; row < 8; ++row) {
         uint8_t mask = (uint8_t)(1u << row);
         if ((bits & mask) != 0) {
-            kevent ev = make_kevent(col, row, press);
+            edge edge_event = make_edge(col, row, press);
             if (out) {
-                kevent_rbuf_push(out, &ev);
+                edge_rbuf_push(out, &edge_event);
             }
             idx++;
         }
@@ -105,7 +105,7 @@ matrix_reset(struct matrix *mat)
 
 size_t
 matrix_update(struct matrix *mat, const struct cstate *cols, size_t cols_len,
-              kevent_rbuf *out)
+              edge_rbuf *out)
 {
     if (!mat || !cols || cols_len < mat->ncols) {
         return 0;

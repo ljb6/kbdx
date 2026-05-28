@@ -3,7 +3,7 @@
 #include "clock.h"
 #include "keyboard.h"
 #include "info.h"
-#include "kevent.h"
+#include "edge.h"
 #include "led.h"
 #include "left_hand.h"
 #include "matrix.h"
@@ -104,7 +104,7 @@ struct fixed_cstate {
  * resulting RAM footprint. */
 static byte_rbuf g_ps2buf;
 static uint8_t g_ps2buf_storage[8];
-static kevent_rbuf g_mevbuf;
+static edge_rbuf g_edgebuf;
 static intent_rbuf g_intbuf;
 static struct binder g_bnd;
 static struct debouncer g_matrix_debs[KB_COLS];
@@ -152,7 +152,7 @@ main(void)
     print_firmware_version();
 
     (void)rbuf_init(&g_ps2buf, g_ps2buf_storage, sizeof(g_ps2buf_storage), 1);
-    kevent_rbuf_init(&g_mevbuf);
+    edge_rbuf_init(&g_edgebuf);
     intent_rbuf_init(&g_intbuf);
     binder_reset(&g_bnd);
     (void)matrix_init(&g_matrix, g_matrix_debs, KB_COLS);
@@ -172,7 +172,7 @@ main(void)
         ticks now = clock_read();
         ++scan_count;
 
-        kevent_rbuf_clear(&g_mevbuf);
+        edge_rbuf_clear(&g_edgebuf);
         intent_rbuf_clear(&g_intbuf);
 
         /* STEP 2. scan matrix and debounce */
@@ -182,10 +182,10 @@ main(void)
             printf("col[%u]=0x%02x\r\n", i, g_cols.cst.value[i]);
         }
 #endif
-        matrix_update(&g_matrix, &g_cols.cst, KB_COLS, &g_mevbuf);
+        matrix_update(&g_matrix, &g_cols.cst, KB_COLS, &g_edgebuf);
 
         /* STEP 3. update binder with new debounced events */
-        binder_update(&g_bnd, &g_mevbuf, &g_intbuf);
+        binder_update(&g_bnd, &g_edgebuf, &g_intbuf);
 
         /* STEP 4. process intents from binder */
         bool keyboard_dirty = false;
@@ -195,7 +195,7 @@ main(void)
                 break;
 #ifdef DEBUG_KEYS
             if (in.kind == INTENT_KIND_KEY) {
-                printf("key %s %u\r\n", in.press ? "down" : "up", in.v.keycode);
+                printf("key %s %u\r\n", in.down ? "down" : "up", in.v.keycode);
             }
 #endif
             keyboard_dirty = apply_intent(&g_bnd, &in) || keyboard_dirty;

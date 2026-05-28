@@ -67,7 +67,7 @@
 ;; - small explicit SUT ring buffers reach their usable-capacity boundary.
 ;;
 ;; The Scheme model emits a richer stream than the C binder adapter does. In
-;; particular, the model emits internal `(bind ...)` events so other validators
+;; particular, the model emits internal `(latch ...)` events so other validators
 ;; can reason about press intervals and latching. The C binder does not expose
 ;; those internal facts as intents, so this C-vs-model matcher intentionally
 ;; discards them.
@@ -76,9 +76,9 @@
 ;; - `(down KC_X)` / `(up KC_X)` for key intents
 ;; - `(action down name arg)` / `(action up name arg)` for action intents
 ;;
-;; `(add layer)` / `(rem layer)` model events are also excluded here because the C binder
-;; performs internal layer changes directly instead of emitting them through the
-;; intent ring buffer.
+;; `(add layer)` / `(rem layer)` trace events are also excluded here because the
+;; C binder performs internal layer changes directly instead of emitting them
+;; through the intent ring buffer.
 
 ;; -----------------------------------------------------------------------------
 ;; Conformance Test Specific Logic
@@ -109,7 +109,7 @@
   (make-parameter ABSOLUTE_MAX_ACTIVE_FINGERS))
 
 ;; Parameters for the SUT adapter's ring-buffer capacities.
-(define sut-kevent-rbuf-cap
+(define sut-edge-rbuf-cap
   (make-parameter DEFAULT_RBUF_CAP))
 
 (define sut-intent-rbuf-cap
@@ -361,10 +361,10 @@
        (generator-active-finger-limit)
        (length BINDER_TEST_LAYOUT_PKS)))
 
-;; Convert one C intent into the abstract event vocabulary.
+;; Convert one C intent into the frame event vocabulary.
 ;;
 ;; This is the SUT observation boundary. The C binder speaks in compact firmware
-;; structs; the matcher speaks in Scheme event terms. Keeping the translation
+;; structs; the matcher speaks in Scheme frame event terms. Keeping the translation
 ;; here small and explicit makes it harder to accidentally compare apples to
 ;; oranges.
 ;;
@@ -382,12 +382,12 @@
 ;; bridge observes that name through a stable FNV-1a hash and maps known hashes
 ;; back to Scheme symbols. This keeps the event vocabulary readable while
 ;; avoiding dependence on raw function pointers or keyboard-specific execution.
-(define (kevent-rbuf-push-raw kevs raw)
-  (let ((kev (kevent-make)))
-    (ASSERT kev "kevent-make failed")
-    (kevent-v! kev raw)
-    (let ((ok (kevent_rbuf_push kevs kev)))
-      (kevent-destroy kev)
+(define (edge-rbuf-push-byte edges byte)
+  (let ((edge (edge-make)))
+    (ASSERT edge "edge-make failed")
+    (edge-v! edge byte)
+    (let ((ok (edge_rbuf_push edges edge)))
+      (edge-destroy edge)
       ok)))
 
 ;; System-under-test task.
@@ -396,15 +396,16 @@
 ;; objects allocated through FFI:
 ;;
 ;; - `bnd` is the real `struct binder`.
-;; - `kevs` is the firmware input ring buffer of physical key events.
+;; - `edges` is the firmware input ring buffer of physical key edge events.
 ;; - `ints` is the firmware output ring buffer of binder intents.
 ;; - `intent` is a scratch object used while draining `ints`.
 ;;
 ;; For each generated frame we perform the same three steps the firmware would:
 ;;
 ;; 1. Set the fake test clock to the frame timestamp.
-;; 2. Encode every physical `(down pk)` / `(up pk)` event as a raw kevent.
-;; 3. Call `binder_update` and translate produced intents back into algebra
+;; 2. Encode every physical `(press pk)` / `(release pk)` edge as a packed
+;;    edge byte.
+;; 3. Call `binder_update` and translate produced intents back into frame
 ;;    events.
 ;;
 ;; Empty `(in ts)` frames are deliberately meaningful here. They do not enqueue a
@@ -412,12 +413,12 @@
 ;; `binder_update`, so both sides must explicitly agree that nothing was emitted.
 (define (sut-task)
   (let* ((bnd (binder_make))
-         (kevs (kevent_rbuf_make (sut-kevent-rbuf-cap)))
+         (edges (edge_rbuf_make (sut-edge-rbuf-cap)))
          (ints (intent_rbuf_make (sut-intent-rbuf-cap)))
          (intent (intent-make))
          (intent->event
           (make-intent->event intent-kind
-                              intent-press
+                              intent-down
                               intent_keycode
                               intent_action_name_hash
                               intent_action_arg_u16
@@ -425,10 +426,10 @@
                               INTENT_KIND_ACTION
                               action-name-from-hash)))
     (ASSERT bnd "binder_make failed")
-    (ASSERT kevs "kevent_rbuf_make failed")
+    (ASSERT edges "edge_rbuf_make failed")
     (ASSERT ints "intent_rbuf_make failed")
     (binder_reset bnd)
-    (kevent_rbuf_clear kevs)
+    (edge_rbuf_clear edges)
     (intent_rbuf_clear ints)
     (let loop ((cnt 0))
       (let* ((rec (RECV 'gen cnt))
@@ -441,7 +442,7 @@
           ((eq? frame 'CLOSED)
            (intent-destroy intent)
            (intent_rbuf_free ints)
-           (kevent_rbuf_free kevs)
+           (edge_rbuf_free edges)
            (binder_free bnd)
            (CLOSE 'sut)
            (STOP))
@@ -449,12 +450,12 @@
             (test_set_millis (frame-ts frame))
             (for-each
               (lambda (event)
-                (let ((raw (input-event->kevent-raw event)))
-                  (when raw
-                    (ASSERT (kevent-rbuf-push-raw kevs raw)
-                            "kevent_rbuf_push failed"))))
+                (let ((byte (edge-event->edge-byte event)))
+                  (when byte
+                    (ASSERT (edge-rbuf-push-byte edges byte)
+                            "edge_rbuf_push failed"))))
               (frame-events frame))
-            (binder_update bnd kevs ints)
+            (binder_update bnd edges ints)
             (let ((out-events
                    (drain-intent-events intent_rbuf_pop
                                         ints
@@ -468,9 +469,9 @@
 ;;
 ;; This task is intentionally boring: it receives the same generated input frame
 ;; as the SUT and asks the pure Scheme model for the next output frame. The only
-;; normalization it performs is `send-observable-output`, which strips internal
-;; bookkeeping events before the matcher sees them. If the model emits no
-;; observable events, it still sends an empty `(out ts)` frame.
+;; normalization it performs is `send-observable-intents`, which strips model
+;; trace events before the matcher sees them. If the model emits no observable
+;; intents, it still sends an empty `(out ts)` frame.
 ;;
 ;; If the model itself rejects an input, that is a model specification error for
 ;; this conformance check. Otherwise, its observable output frame is treated as
@@ -490,7 +491,7 @@
            (CLOSE 'gld)
            (STOP))
           (else
-            (send-observable-output 'gld (model-step! frame))
+            (send-observable-intents 'gld (model-step! frame))
             (loop (if (number? next) next cnt))))))))
 
 ;; Mixed input generator.
@@ -513,13 +514,13 @@
 (define (gen-mixed-task)
   (let* ((n-cap (active-finger-cap))
          (initial-count (choose-int 1 n-cap))
-         (initial-downs (choose-distinct-keys initial-count BINDER_TEST_LAYOUT_PKS))
+         (initial-presses (choose-distinct-keys initial-count BINDER_TEST_LAYOUT_PKS))
          (first-frame (make-frame 'in 0
-                                  (map (lambda (pk) (make-event 'down pk))
-                                       initial-downs)))
+                                  (map (lambda (pk) (make-event 'press pk))
+                                       initial-presses)))
          (rounds (generator-transition-limit)))
     (SEND 'gen first-frame)
-    (let loop ((ts 0) (pressed initial-downs) (remaining rounds))
+    (let loop ((ts 0) (pressed initial-presses) (remaining rounds))
       (if (= remaining 0)
           (begin
             (CLOSE 'gen)
@@ -533,25 +534,25 @@
                                  pressed
                                  (choose-distinct-keys release-count pressed)))
                  (after-release (remove-keys pressed to-release))
-                 (available-downs (filter (lambda (pk)
-                                            (and (not (memv pk after-release))
-                                                 (not (memv pk to-release))))
-                                          BINDER_TEST_LAYOUT_PKS))
-                 (down-cap (min (- n-cap (length after-release))
-                                (length available-downs)))
+                 (available-presses (filter (lambda (pk)
+                                              (and (not (memv pk after-release))
+                                                   (not (memv pk to-release))))
+                                            BINDER_TEST_LAYOUT_PKS))
+                 (press-cap (min (- n-cap (length after-release))
+                                 (length available-presses)))
                  (press-count (if last-transition?
                                   0
-                                  (choose-int 0 down-cap)))
+                                  (choose-int 0 press-cap)))
                  (to-press (if (= press-count 0)
                                '()
                                (choose-distinct-keys press-count
-                                                     available-downs)))
+                                                     available-presses)))
                  (next-ts (advance-time ts))
                  (frame (make-frame 'in next-ts
                                     (append
-                                     (map (lambda (pk) (make-event 'up pk))
+                                     (map (lambda (pk) (make-event 'release pk))
                                           to-release)
-                                     (map (lambda (pk) (make-event 'down pk))
+                                     (map (lambda (pk) (make-event 'press pk))
                                           to-press))))
                  (next-pressed (append to-press after-release)))
             (SEND 'gen frame)
@@ -568,9 +569,9 @@
          (scan-ts (advance-time 0))
          (release-ts (advance-time scan-ts)))
     (send-frames-and-stop
-      (list (make-frame 'in 0 (list (make-event 'down pk)))
+      (list (make-frame 'in 0 (list (make-event 'press pk)))
             (make-frame 'in scan-ts '())
-            (make-frame 'in release-ts (list (make-event 'up pk)))))))
+            (make-frame 'in release-ts (list (make-event 'release pk)))))))
 
 (define (gen-two-key-task)
   (let* ((first (choose-one BINDER_TEST_LAYOUT_PKS))
@@ -578,40 +579,40 @@
          (second-ts (advance-time 0))
          (release-ts (advance-time second-ts)))
     (send-frames-and-stop
-      (list (make-frame 'in 0 (list (make-event 'down first)))
-            (make-frame 'in second-ts (list (make-event 'down second)))
+      (list (make-frame 'in 0 (list (make-event 'press first)))
+            (make-frame 'in second-ts (list (make-event 'press second)))
             (make-frame 'in release-ts
-                        (list (make-event 'up second)
-                              (make-event 'up first)))))))
+                        (list (make-event 'release second)
+                              (make-event 'release first)))))))
 
 (define (gen-layer-probe-task)
   (let* ((hold-ts (advance-time 0))
-         (probe-down-ts (advance-time hold-ts))
-         (probe-up-ts (advance-time probe-down-ts))
-         (hold-release-ts (advance-time probe-up-ts))
-         (base-probe-down-ts (advance-time hold-release-ts))
-         (base-probe-up-ts (advance-time base-probe-down-ts)))
+         (probe-press-ts (advance-time hold-ts))
+         (probe-release-ts (advance-time probe-press-ts))
+         (hold-release-ts (advance-time probe-release-ts))
+         (base-probe-press-ts (advance-time hold-release-ts))
+         (base-probe-release-ts (advance-time base-probe-press-ts)))
     (send-frames-and-stop
-      (list (make-frame 'in 0 (list (make-event 'down 7)))
+      (list (make-frame 'in 0 (list (make-event 'press 7)))
             (make-frame 'in hold-ts '())
-            (make-frame 'in probe-down-ts (list (make-event 'down 0)))
-            (make-frame 'in probe-up-ts (list (make-event 'up 0)))
-            (make-frame 'in hold-release-ts (list (make-event 'up 7)))
-            (make-frame 'in base-probe-down-ts (list (make-event 'down 0)))
-            (make-frame 'in base-probe-up-ts (list (make-event 'up 0)))))))
+            (make-frame 'in probe-press-ts (list (make-event 'press 0)))
+            (make-frame 'in probe-release-ts (list (make-event 'release 0)))
+            (make-frame 'in hold-release-ts (list (make-event 'release 7)))
+            (make-frame 'in base-probe-press-ts (list (make-event 'press 0)))
+            (make-frame 'in base-probe-release-ts (list (make-event 'release 0)))))))
 
 (define (gen-one-output-task)
   (send-frames-and-stop
-    (list (make-frame 'in 0 (list (make-event 'down 0)))
-          (make-frame 'in 1 (list (make-event 'up 0))))))
+    (list (make-frame 'in 0 (list (make-event 'press 0)))
+          (make-frame 'in 1 (list (make-event 'release 0))))))
 
 (define (gen-buffer-pressure-task)
   (let ((keys '(0 2 3)))
     (send-frames-and-stop
       (list (make-frame 'in 0
-                        (map (lambda (pk) (make-event 'down pk)) keys))
+                        (map (lambda (pk) (make-event 'press pk)) keys))
             (make-frame 'in 1
-                        (map (lambda (pk) (make-event 'up pk)) keys))))))
+                        (map (lambda (pk) (make-event 'release pk)) keys))))))
 
 (define (gen-task)
   (let ((shape (apply CHOOSE (generator-shapes))))
@@ -656,8 +657,8 @@
             (ASSERT (and (not (eq? evg 'CLOSED))
                          (not (eq? evs 'CLOSED)))
                     "no chan should be closed")
-            (let ((egx (observable-output evg))
-                  (esx (observable-output evs)))
+            (let ((egx (observable-intents evg))
+                  (esx (observable-intents evs)))
               (ASSERT (= count-s count-g) "counts do not match")
               (ASSERT (= count-s (+ count 1)) "count unexpected")
               (ASSERT (equal? egx esx) "matcher: gld vs sut")
@@ -688,7 +689,7 @@
 
 ;; Parse binder-specific options that come after the TMC `--` delimiter.
 (define (usage)
-  (error "usage: conformance-test.scm [tmc-options] -- <ffi-dylib> [--transitions N] [--fingers N] [--shape SHAPE] [--clock-profile PROFILE] [--rbuf-cap N] [--kevent-rbuf-cap N] [--intent-rbuf-cap N] [--choice-sample N] [--sample-seed N] [--choice-sample-start-clock N] [--choice-random MODE] [--choice-influences N]"))
+  (error "usage: conformance-test.scm [tmc-options] -- <ffi-dylib> [--transitions N] [--fingers N] [--shape SHAPE] [--clock-profile PROFILE] [--rbuf-cap N] [--edge-rbuf-cap N] [--intent-rbuf-cap N] [--choice-sample N] [--sample-seed N] [--choice-sample-start-clock N] [--choice-random MODE] [--choice-influences N]"))
 
 (define (parse-nonnegative-int opt s)
   (let ((n (string->number s)))
@@ -750,13 +751,13 @@
        (when (null? (cdr rest))
          (usage))
        (let ((cap (parse-rbuf-cap "--rbuf-cap" (cadr rest))))
-         (sut-kevent-rbuf-cap cap)
+         (sut-edge-rbuf-cap cap)
          (sut-intent-rbuf-cap cap))
        (loop (cddr rest)))
-      ((string=? (car rest) "--kevent-rbuf-cap")
+      ((string=? (car rest) "--edge-rbuf-cap")
        (when (null? (cdr rest))
          (usage))
-       (sut-kevent-rbuf-cap (parse-rbuf-cap "--kevent-rbuf-cap" (cadr rest)))
+       (sut-edge-rbuf-cap (parse-rbuf-cap "--edge-rbuf-cap" (cadr rest)))
        (loop (cddr rest)))
       ((string=? (car rest) "--intent-rbuf-cap")
        (when (null? (cdr rest))

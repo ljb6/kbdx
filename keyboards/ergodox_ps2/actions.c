@@ -244,12 +244,12 @@ apply_intent(struct binder *bnd, const struct intent *in)
 {
     if (!in)
         return false;
-    bool press = in->press;
+    bool down = in->down;
     bool changed = false;
 
     /* WASD-to-mouse hack: pressing WASD nudges the mouse while still acting as
      * keys. */
-    if (press && in->kind == INTENT_KIND_KEY) {
+    if (down && in->kind == INTENT_KIND_KEY) {
         int8_t dx = 0, dy = 0;
         switch (in->v.keycode) {
             case KEY_W:
@@ -274,7 +274,7 @@ apply_intent(struct binder *bnd, const struct intent *in)
 
     if (in->kind == INTENT_KIND_MOD) {
         uint8_t m = in->v.mods;
-        if (press) {
+        if (down) {
             uint8_t next = (uint8_t)(keyboard_modifier_keys | m);
             changed = next != keyboard_modifier_keys;
             keyboard_modifier_keys = next;
@@ -287,7 +287,7 @@ apply_intent(struct binder *bnd, const struct intent *in)
     }
     if (in->kind == INTENT_KIND_KEY) {
         uint8_t key = in->v.keycode;
-        if (press) {
+        if (down) {
             for (uint8_t i = 0; i < 6; ++i) {
                 if (keyboard_keys[i] == key)
                     return changed;

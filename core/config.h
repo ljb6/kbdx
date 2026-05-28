@@ -7,8 +7,8 @@
 #ifndef INTENT_RBUF_LEN
 #define INTENT_RBUF_LEN 8
 #endif
-#ifndef KEVENT_RBUF_LEN
-#define KEVENT_RBUF_LEN 8
+#ifndef EDGE_RBUF_LEN
+#define EDGE_RBUF_LEN 8
 #endif
 #ifndef KEYMAP_LAYERS
 #define KEYMAP_LAYERS 4

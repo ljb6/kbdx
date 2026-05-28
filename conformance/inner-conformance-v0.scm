@@ -16,7 +16,7 @@
 ;; Inner Binder Conformance, v0 Vocabulary
 ;; -----------------------------------------------------------------------------
 ;;
-;; This check compares two Scheme binder models against the old v0 input and
+;; This check compares two Scheme binder models against the v0 frame and
 ;; binding vocabulary:
 ;;
 ;; - GLD is the frozen pre-extension model in `(kbdx model v0)`.
@@ -94,13 +94,13 @@
 (define (gen-task)
   (let* ((n-cap (active-finger-cap))
          (initial-count (choose-int 1 n-cap))
-         (initial-downs (choose-distinct-keys initial-count BINDER_TEST_LAYOUT_PKS))
+         (initial-presses (choose-distinct-keys initial-count BINDER_TEST_LAYOUT_PKS))
          (first-frame (make-frame 'in 0
-                                  (map (lambda (pk) (make-event 'down pk))
-                                       initial-downs)))
+                                  (map (lambda (pk) (make-event 'press pk))
+                                       initial-presses)))
          (rounds (generator-transition-limit)))
     (SEND 'gen first-frame)
-    (let loop ((ts 1) (pressed initial-downs) (remaining rounds))
+    (let loop ((ts 1) (pressed initial-presses) (remaining rounds))
       (if (= remaining 0)
           (begin
             (CLOSE 'gen)
@@ -114,24 +114,24 @@
                                  pressed
                                  (choose-distinct-keys release-count pressed)))
                  (after-release (remove-keys pressed to-release))
-                 (available-downs (filter (lambda (pk)
-                                            (and (not (memv pk after-release))
-                                                 (not (memv pk to-release))))
-                                          BINDER_TEST_LAYOUT_PKS))
-                 (down-cap (min (- n-cap (length after-release))
-                                (length available-downs)))
+                 (available-presses (filter (lambda (pk)
+                                              (and (not (memv pk after-release))
+                                                   (not (memv pk to-release))))
+                                            BINDER_TEST_LAYOUT_PKS))
+                 (press-cap (min (- n-cap (length after-release))
+                                 (length available-presses)))
                  (press-count (if last-transition?
                                   0
-                                  (choose-int 0 down-cap)))
+                                  (choose-int 0 press-cap)))
                  (to-press (if (= press-count 0)
                                '()
                                (choose-distinct-keys press-count
-                                                     available-downs)))
+                                                     available-presses)))
                  (frame (make-frame 'in ts
                                     (append
-                                     (map (lambda (pk) (make-event 'up pk))
+                                     (map (lambda (pk) (make-event 'release pk))
                                           to-release)
-                                     (map (lambda (pk) (make-event 'down pk))
+                                     (map (lambda (pk) (make-event 'press pk))
                                           to-press))))
                  (next-pressed (append to-press after-release)))
             (SEND 'gen frame)
@@ -159,8 +159,8 @@
             (ASSERT (and (not (eq? evg 'CLOSED))
                          (not (eq? evs 'CLOSED)))
                     "no chan should be closed")
-            (let ((egx (filter-events evg 'bind 'down 'up 'add 'rem))
-                  (esx (filter-events evs 'bind 'down 'up 'add 'rem)))
+            (let ((egx (filter-events evg 'latch 'down 'up 'add 'rem))
+                  (esx (filter-events evs 'latch 'down 'up 'add 'rem)))
               (ASSERT (= count-s count-g) "counts do not match")
               (ASSERT (= count-s (+ count 1)) "count unexpected")
               (ASSERT (equal? egx esx) "matcher: gld vs sut")

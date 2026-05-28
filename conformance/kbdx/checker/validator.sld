@@ -1,7 +1,7 @@
 (define-library (kbdx checker validator)
   (export
     emit!
-    input->synthetic-bind-frame
+    input->synthetic-latch-frame
     make-stream-validator-task)
 
   (import (scheme base)

@@ -5,12 +5,12 @@
  *
  * - Software matrix: debouncer array exposed as struct matrix and a function to
  *   update the matrix state (matrix_update). The matrix_update debounces the
- *   keys and outputs kevents for the keys that changed their state.
+ *   keys and outputs edges for the keys that changed their state.
  */
 #pragma once
 
 #include "debouncer.h"
-#include "kevent.h"
+#include "edge.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -38,9 +38,9 @@ struct matrix {
 /* Initialize mat to use caller-provided debs storage (ncols entries). */
 bool matrix_init(struct matrix *mat, struct debouncer *debs, uint8_t ncols);
 
-/* Push debounced kevents into OUT (if non-NULL). Returns number of events. */
+/* Push debounced edges into OUT (if non-NULL). Returns number of events. */
 size_t matrix_update(struct matrix *mat, const struct cstate *cols,
-                     size_t cols_len, kevent_rbuf *out);
+                     size_t cols_len, edge_rbuf *out);
 
 /* -----------------------------------------------------------------------------
  * Heap convenience (for host tests/tools)

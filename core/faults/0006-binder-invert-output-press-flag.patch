@@ -1,13 +1,12 @@
 diff --git a/core/binder.c b/core/binder.c
-index 761f935..85128f4 100644
 --- a/core/binder.c
 +++ b/core/binder.c
-@@ -42,7 +42,7 @@ push_intent(intent_rbuf *out, bool press, const struct binding *b)
+@@ -42,7 +42,7 @@ push_intent(intent_rbuf *out, bool down, const struct binding *b)
      if (out == NULL || b == NULL)
          return;
      struct intent in = {.kind  = INTENT_KIND_NONE,
--                        .press = press,
-+                        .press = !press,
+-                        .down  = down,
++                        .down  = !down,
                          .v     = {.keycode = 0}};
      switch (b->kind) {
          case BINDING_KEY:

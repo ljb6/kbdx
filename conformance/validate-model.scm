@@ -66,10 +66,10 @@
 ;; Input generator for this validation scenario.
 (define (gen-task)
   (let ((events (list (make-frame 'in 0
-                                  (list (make-event 'down 0)
-                                        (make-event 'down 2)))
-                      (make-frame 'in 1 (list (make-event 'up 2)))
-                      (make-frame 'in 2 (list (make-event 'down 3))))))
+                                  (list (make-event 'press 0)
+                                        (make-event 'press 2)))
+                      (make-frame 'in 1 (list (make-event 'release 2)))
+                      (make-frame 'in 2 (list (make-event 'press 3))))))
     (for-each (lambda (frame) (SEND 'gen frame)) events)
     (CLOSE 'gen)
     (STOP)))

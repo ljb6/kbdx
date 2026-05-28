@@ -17,8 +17,8 @@ SCMS.test!=		ls *_test.scm
 LIBS.test=		${SCMS.test:S/_test.scm/_ffi.${SOEXT}/}
 LIBS.test=		${SCMS.test:_test.scm=_ffi.${SOEXT}}
 
-DEPS.matrix=		rbuf.o kevent.o debouncer.o
-DEPS.binder=		rbuf.o kevent.o keymap.o
+DEPS.matrix=		rbuf.o edge.o debouncer.o
+DEPS.binder=		rbuf.o edge.o keymap.o
 DEPS.ps2mouse=		ps2dec.o
 DEPS.ps2mouse_ffi=	ps2mouse.o ps2dec.o
 

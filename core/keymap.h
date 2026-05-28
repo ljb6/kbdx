@@ -60,11 +60,11 @@ keymap_layer_count(void)
     return KEYMAP_LAYERS;
 }
 
-/* Lookup binding at LAYER and flattened index KIDX (col,row). */
+/* Lookup binding at LAYER and physical key index PK (flattened col,row). */
 static inline const struct binding *
-keymap_lookup(uint8_t layer, uint8_t kidx)
+keymap_lookup(uint8_t layer, uint8_t pk)
 {
-    if (layer >= KEYMAP_LAYERS || kidx >= KEYMAP_SIZE)
+    if (layer >= KEYMAP_LAYERS || pk >= KEYMAP_SIZE)
         return NULL;
-    return &keymap[layer].bindings[kidx];
+    return &keymap[layer].bindings[pk];
 }

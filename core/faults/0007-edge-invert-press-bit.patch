@@ -1,0 +1,7 @@
+diff --git a/core/edge.c b/core/edge.c
+index 6ab2c99..a735744 100644
+--- a/core/edge.c
++++ b/core/edge.c
+@@ -26 +26 @@ edge_press(edge edge_event)
+-    return edge_event.v & 1;
++    return !(edge_event.v & 1);

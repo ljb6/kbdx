@@ -36,23 +36,23 @@
 ;; Trace readback hook; no traces collected in this validation check.
 (define (trace->list) '())
 
-(define (kevent-rbuf-push-raw kevs raw)
-  (let ((kev (kevent-make)))
-    (ASSERT kev "kevent-make failed")
-    (kevent-v! kev raw)
-    (let ((ok (kevent_rbuf_push kevs kev)))
-      (kevent-destroy kev)
+(define (edge-rbuf-push-byte edges byte)
+  (let ((edge (edge-make)))
+    (ASSERT edge "edge-make failed")
+    (edge-v! edge byte)
+    (let ((ok (edge_rbuf_push edges edge)))
+      (edge-destroy edge)
       ok)))
 
-;; System-under-test task: feed kevents into core binder and emit resulting events.
+;; System-under-test task: feed edges into core binder and emit resulting events.
 (define (out-task)
   (let* ((bnd (binder_make))
-         (kevs (kevent_rbuf_make 128))
+         (edges (edge_rbuf_make 128))
          (ints (intent_rbuf_make 128))
          (intent (intent-make))
          (intent->event
           (make-intent->event intent-kind
-                              intent-press
+                              intent-down
                               intent_keycode
                               intent_action_name_hash
                               intent_action_arg_u16
@@ -60,10 +60,10 @@
                               INTENT_KIND_ACTION
                               (lambda (_hash) #f))))
     (ASSERT bnd "binder_make failed")
-    (ASSERT kevs "kevent_rbuf_make failed")
+    (ASSERT edges "edge_rbuf_make failed")
     (ASSERT ints "intent_rbuf_make failed")
     (binder_reset bnd)
-    (kevent_rbuf_clear kevs)
+    (edge_rbuf_clear edges)
     (intent_rbuf_clear ints)
     (let loop ((cnt 0))
       (let* ((rec (RECV 'gen cnt))
@@ -76,19 +76,19 @@
           ((eq? frame 'CLOSED)
            (intent-destroy intent)
            (intent_rbuf_free ints)
-           (kevent_rbuf_free kevs)
+           (edge_rbuf_free edges)
            (binder_free bnd)
            (CLOSE 'out)
            (STOP))
           (else
             (for-each
               (lambda (event)
-                (let ((raw (input-event->kevent-raw event)))
-                  (when raw
-                    (ASSERT (kevent-rbuf-push-raw kevs raw)
-                            "kevent_rbuf_push failed"))))
+                (let ((byte (edge-event->edge-byte event)))
+                  (when byte
+                    (ASSERT (edge-rbuf-push-byte edges byte)
+                            "edge_rbuf_push failed"))))
               (frame-events frame))
-            (binder_update bnd kevs ints)
+            (binder_update bnd edges ints)
             (let ((out-events
                    (drain-intent-events intent_rbuf_pop
                                         ints
@@ -101,17 +101,17 @@
 ;; Input generator for this validation scenario.
 (define (gen-task)
   (let ((events (list (make-frame 'in 0
-                                  (list (make-event 'down 0)
-                                        (make-event 'down 2)))
-                      (make-frame 'in 1 (list (make-event 'up 2)))
-                      (make-frame 'in 2 (list (make-event 'down 3))))))
+                                  (list (make-event 'press 0)
+                                        (make-event 'press 2)))
+                      (make-frame 'in 1 (list (make-event 'release 2)))
+                      (make-frame 'in 2 (list (make-event 'press 3))))))
     (for-each (lambda (frame) (SEND 'gen frame)) events)
     (CLOSE 'gen)
     (STOP)))
 
 ;; Validator task wiring for implementation-only validation.
 (define (validator-task)
-  (make-stream-validator-task 'done 'gen 'out input->synthetic-bind-frame #f))
+  (make-stream-validator-task 'done 'gen 'out input->synthetic-latch-frame #f))
 
 ;; Broadcast input channel consumed by implementation and validator.
 (CHAN 'gen 'BCAST)

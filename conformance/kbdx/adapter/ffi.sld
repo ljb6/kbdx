@@ -1,6 +1,6 @@
 (define-library (kbdx adapter ffi)
   (export
-    input-event->kevent-raw
+    edge-event->edge-byte
     make-intent->event
     drain-intent-events)
 

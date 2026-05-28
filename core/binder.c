@@ -1,9 +1,9 @@
 #include "binder.h"
 #include "intent.h"
-#include "kevent.h"
+#include "edge.h"
 #include "keycodes.h"
 #include "keymap.h"
-#include "kidx.h"
+#include "pk.h"
 #include "log.h"
 
 #include <stdio.h>
@@ -36,16 +36,16 @@ binder_reset(struct binder *bnd)
 {
     bnd->laymask = 0;
     bnd->layer   = 0;
-    memset(bnd->bindings, 0, sizeof(bnd->bindings));
+    memset(bnd->active, 0, sizeof(bnd->active));
 }
 
 static void
-push_intent(intent_rbuf *out, bool press, const struct binding *b)
+push_intent(intent_rbuf *out, bool down, const struct binding *b)
 {
     if (out == NULL || b == NULL)
         return;
     struct intent in = {.kind  = INTENT_KIND_NONE,
-                        .press = press,
+                        .down  = down,
                         .v     = {.keycode = 0}};
     switch (b->kind) {
         case BINDING_KEY:
@@ -69,11 +69,11 @@ push_intent(intent_rbuf *out, bool press, const struct binding *b)
 }
 
 static bool
-resolve_binding(struct binder *bnd, uint8_t kidx, struct binding *out)
+resolve_binding(struct binder *bnd, uint8_t pk, struct binding *out)
 {
     if (!out)
         return false;
-    const struct binding *src = keymap_lookup(binder_layer(bnd), kidx);
+    const struct binding *src = keymap_lookup(binder_layer(bnd), pk);
     if (!src)
         return false;
     storage_read(out, src, sizeof(*out));
@@ -82,49 +82,49 @@ resolve_binding(struct binder *bnd, uint8_t kidx, struct binding *out)
 
 /* Simple binder update implementation.
  *
- * Apply kevents sequentially without buffering presses.
+ * Apply edges sequentially without buffering presses.
  */
 void
-binder_update(struct binder *bnd, kevent_rbuf *kevs, intent_rbuf *out)
+binder_update(struct binder *bnd, edge_rbuf *edges, intent_rbuf *out)
 {
     intent_rbuf *dst = out;
     if (dst)
         intent_rbuf_clear(dst);
 
-    while (!kevent_rbuf_empty(kevs)) {
-        kevent kv;
-        if (!kevent_rbuf_pop(kevs, &kv))
+    while (!edge_rbuf_empty(edges)) {
+        edge edge_event;
+        if (!edge_rbuf_pop(edges, &edge_event))
             break;
 
-        bool press    = kevent_press(kv);
-        uint8_t kidx  = kevent_kidx(kv);
+        bool press    = edge_press(edge_event);
+        uint8_t pk    = edge_pk(edge_event);
         bool internal = false;
-        if (kidx >= KEYMAP_SIZE)
+        if (pk >= KEYMAP_SIZE)
             continue;
-        struct binding b = bnd->bindings[kidx];
+        struct binding b = bnd->active[pk];
 
         if ((press && b.kind != BINDING_NONE) ||
             (!press && b.kind == BINDING_NONE))
             continue;
 
         if (press) {
-            if (!resolve_binding(bnd, kidx, &b))
+            if (!resolve_binding(bnd, pk, &b))
                 b = (struct binding){0};
 #if BINDING_NAMES
-            log_debug("[  BIND] %u:%u -> %s", kidx_col(kidx), kidx_row(kidx),
+            log_debug("[ LATCH] %u:%u -> %s", pk_col(pk), pk_row(pk),
                       b.name);
 #else
-            log_debug("[  BIND] %u:%u", kidx_col(kidx), kidx_row(kidx));
+            log_debug("[ LATCH] %u:%u", pk_col(pk), pk_row(pk));
 #endif
 
-            bnd->bindings[kidx] = b;
+            bnd->active[pk] = b;
             if (b.kind == BINDING_INTERNAL) {
                 b.v.action.fn(bnd, press, b.v.action.arg);
                 internal = true;
             }
         } else {
-            log_debug("[UNBIND] %u:%u", kidx_col(kidx), kidx_row(kidx));
-            bnd->bindings[kidx].kind = BINDING_NONE;
+            log_debug("[RELEASE] %u:%u", pk_col(pk), pk_row(pk));
+            bnd->active[pk].kind = BINDING_NONE;
             if (b.kind == BINDING_INTERNAL) {
                 b.v.action.fn(bnd, press, b.v.action.arg);
                 internal = true;

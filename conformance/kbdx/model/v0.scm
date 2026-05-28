@@ -38,28 +38,28 @@
 ;;   that phase, and the frame may contain zero physical events.
 ;;
 ;; - Input events:
-;;     (down pk)
-;;     (up pk)
-;;   `pk` is a physical key index. In an input frame, `down` and `up` always
-;;   mean physical key transitions.
+;;     (press pk)
+;;     (release pk)
+;;   `pk` is a physical key index. In an input frame, `press` and `release`
+;;   always mean physical key edges.
 ;;
 ;; - Output frame:
 ;;     (out ts event ...)
 ;;   `model-step!` returns exactly one output frame for each input frame. `(out
 ;;   ts)` is explicit empty output.
 ;;
-;; - Output key events:
+;; - Output intent events:
 ;;     (down kc)
 ;;     (up kc)
 ;;   `kc` is a keycode symbol. In an output frame, these are keycode press and
 ;;   release events emitted by keycode bindings.
 ;;
 ;; - Output trace events:
-;;     (bind pk uid)
+;;     (latch pk uid)
 ;;     (add layer)
 ;;     (rem layer)
 ;;   These are not user key output. They expose model/binder state transitions
-;;   to the conformance checker: binding a physical press interval to a uid, and
+;;   to the conformance checker: latching a physical press interval to a uid, and
 ;;   momentary layer activation/deactivation.
 ;;
 
@@ -100,10 +100,10 @@
                      (let ((op (event-op event))
                            (pk (event-pk event)))
                        (cond
-                         ((eq? op 'down) (step-down! ts pk))
-                         ((eq? op 'up) (step-up! ts pk))
+                         ((eq? op 'press) (step-press! ts pk))
+                         ((eq? op 'release) (step-release! ts pk))
                          (else
-                           (error "model-step!: expected down/up event")))))
+                           (error "model-step!: expected press/release edge")))))
                 (frame-events frame))))
     (make-frame 'out ts (apply append evs))))
 
@@ -119,19 +119,19 @@
 ;; binding semantics
 ;; -----------------------------------------------------------------------------
 
-;; A down event resolves the binding immediately, assigns a uid to this press
+;; A press edge resolves the binding immediately, assigns a uid to this press
 ;; interval, records the latch, and then emits the binding press behavior.
-(define (step-down! ts pk)
+(define (step-press! ts pk)
   (let* ((binding (resolve-binding pk))
          (uid (new-uid!)))
     (latch! pk uid binding)
-    (cons (make-event 'bind pk uid)
+    (cons (make-event 'latch pk uid)
           (evaluate-binding 'down binding))))
 
-;; An up event must match an existing latch. If the generator asks us to release
+;; A release edge must match an existing latch. If the generator asks us to release
 ;; a key that is not pressed, this execution path is invalid and is discarded
 ;; with an assume result.
-(define (step-up! ts pk)
+(define (step-release! ts pk)
   (let ((latched (lookup-latched pk)))
     (ASSUME latched)
     (unlatch! pk)
@@ -139,7 +139,7 @@
 
 ;; Evaluate the press/release semantics of a resolved binding.
 ;;
-;; `op` must be 'down or 'up. Returns the output events emitted by the binding
+;; `op` must be 'down or 'up. Returns the intent events emitted by the binding
 ;; evaluation; malformed bindings fail fast.
 (define (evaluate-binding op b)
   (ASSERT (memq op '(up down)) "evaluate-binding: invalid op")

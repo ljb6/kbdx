@@ -1,28 +1,28 @@
 ;; Frame/event vocabulary shared by the model, validators, and SUT adapter.
 ;;
-;; A frame is a timestamped group of atomic events. The scanner reports one
-;; input frame after each scan phase, containing all physical transitions
-;; observed during that phase:
+;; Frames contain events.
+;;
+;; An input frame contains edge events, or edges for short. Edges mark the press
+;; and release of physical keys (`pk`). The scanner reports one input frame
+;; after each scan phase, containing all physical key edges observed during that
+;; phase:
 ;;
 ;;   (in  ts event ...)
+;;   (press pk)
+;;   (release pk)
 ;;
-;; The binder/model emits output frames at the same boundary:
+;; An output frame contains intent events and model trace events. Intent events,
+;; or intents for short, mark the effect intended by physical key edges. Model
+;; trace events expose internal model state changes used by conformance
+;; checking; they are not firmware output. The binder/model emits output frames
+;; at the same boundary:
 ;;
 ;;   (out ts event ...)
-;;
-;; Atomic events inside an input frame are physical key transitions:
-;;
-;;   (down pk)
-;;   (up pk)
-;;
-;; Atomic events inside an output frame are key/action outputs or model trace
-;; markers:
-;;
 ;;   (down kc)
 ;;   (up kc)
 ;;   (action down name arg)
 ;;   (action up name arg)
-;;   (bind pk uid)
+;;   (latch pk uid)
 ;;   (add layer)
 ;;   (rem layer)
 ;;
@@ -31,9 +31,9 @@
 ;; because time-dependent behavior such as tap-hold timeouts can fire.
 ;;
 ;; The order of atomic events inside a frame is significant. Within one input
-;; frame the validator rejects mixed up/down transitions for the same physical
-;; key. Output frames may contain a down/up pair for the same key or action, for
-;; example a tap-hold tap.
+;; frame the validator rejects mixed press/release edges for the same physical
+;; key. Output frames may contain a down/up intent pair for the same key or
+;; action, for example a tap-hold tap.
 ;;
 ;; Notes:
 ;; - We carry pk/kc validity checks here, not in the keymap/binding layer.
@@ -66,8 +66,8 @@
          (and (<= 3 (string-length s))
               (string=? (substring s 0 3) "KC_")))))
 
-(define (bind-valid? b)
-  (symbol? b))
+(define (uid-valid? uid)
+  (symbol? uid))
 
 (define (action-name-valid? name)
   (symbol? name))
@@ -102,7 +102,7 @@
                         (memq (event-op event) event-kinds))
                       (frame-events frame))))
 
-(define (observable-output frame)
+(define (observable-intents frame)
   (filter-events frame 'down 'up 'action))
 
 (define (tagged-list? x)
@@ -117,16 +117,16 @@
 (define (event-op event) (car event))
 (define (event-pk event) (cadr event))
 
-(define (input-event? event)
+(define (edge-event? event)
   (and (list? event)
        (pair? event)
        (= (length event) 2)
        (let ((op (event-op event))
              (pk (event-pk event)))
-         (and (or (eq? op 'down) (eq? op 'up))
+         (and (or (eq? op 'press) (eq? op 'release))
               (pk-valid? pk)))))
 
-(define (output-event? event)
+(define (intent-event? event)
   (and (list? event)
        (pair? event)
        (case (car event)
@@ -140,20 +140,30 @@
                  (and (or (eq? op 'down) (eq? op 'up))
                       (action-name-valid? name)
                       (action-arg-valid? arg)))))
-         ((bind)
+         (else #f))))
+
+(define (trace-event? event)
+  (and (list? event)
+       (pair? event)
+       (case (car event)
+         ((latch)
           (and (= (length event) 3)
                (let ((pk (car (cdr event)))
-                     (b (car (cdr (cdr event)))))
+                     (uid (car (cdr (cdr event)))))
                  (and (pk-valid? pk)
-                      (bind-valid? b)))))
+                      (uid-valid? uid)))))
          ((add rem)
           (and (= (length event) 2)
                (layer-valid? (cadr event))))
          (else #f))))
 
+(define (output-event? event)
+  (or (intent-event? event)
+      (trace-event? event)))
+
 (define (conflicts? ops-eq? to-key events)
-  ;; Detects whether both (down X) and (up X) appear for any X.
-  (let loop ((rest events) (downs '()) (ups '()))
+  ;; Detects whether both (press X) and (release X) appear for any X.
+  (let loop ((rest events) (presses '()) (releases '()))
     (cond
       ((null? rest) #f)
       (else
@@ -161,16 +171,16 @@
                (op (car event))
                (key (to-key event)))
           (cond
-            ((eq? op 'down)
-             (if (member key ups ops-eq?)
+            ((eq? op 'press)
+             (if (member key releases ops-eq?)
                  #t
-                 (loop (cdr rest) (cons key downs) ups)))
-            ((eq? op 'up)
-             (if (member key downs ops-eq?)
+                 (loop (cdr rest) (cons key presses) releases)))
+            ((eq? op 'release)
+             (if (member key presses ops-eq?)
                  #t
-                 (loop (cdr rest) downs (cons key ups))))
+                 (loop (cdr rest) presses (cons key releases))))
             (else
-              (loop (cdr rest) downs ups))))))))
+              (loop (cdr rest) presses releases))))))))
 
 (define (input-frame? frame)
   (and (tagged-list? frame)
@@ -178,7 +188,7 @@
        (eq? (frame-kind frame) 'in)
        (ts-valid? (frame-ts frame))
        (let ((events (frame-events frame)))
-         (and (andmap input-event? events)
+         (and (andmap edge-event? events)
               (not (conflicts? equal? cadr events))))))
 
 (define (output-frame? frame)

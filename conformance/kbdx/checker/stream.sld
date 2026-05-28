@@ -1,6 +1,6 @@
 (define-library (kbdx checker stream)
   (export
-    send-observable-output
+    send-observable-intents
     recv-pair)
 
   (import (scheme base)

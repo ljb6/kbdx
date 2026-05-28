@@ -1,0 +1,7 @@
+diff --git a/core/edge.c b/core/edge.c
+index 6ab2c99..dd07918 100644
+--- a/core/edge.c
++++ b/core/edge.c
+@@ -32 +32 @@ edge_pk(edge edge_event)
+-    return edge_event.v >> 1;
++    return (uint8_t)((edge_event.v >> 1) + 1);

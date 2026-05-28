@@ -8,8 +8,8 @@
 
 (test-assert "valid input frame"
   (frame? (make-frame 'in 1
-                      (list (make-event 'down 5)
-                            (make-event 'up 6)))))
+                      (list (make-event 'press 5)
+                            (make-event 'release 6)))))
 
 (test-assert "valid empty input frame"
   (frame? (make-frame 'in 1 '())))
@@ -19,9 +19,9 @@
                       (list (make-event 'down 'KC_A)
                             (make-event 'up 'KC_B)))))
 
-(test-assert "valid bind and layer events"
+(test-assert "valid latch and layer trace events"
   (frame? (make-frame 'out 3
-                      (list (make-event 'bind 7 'B1)
+                      (list (make-event 'latch 7 'L1)
                             (make-event 'add 1)))))
 
 (test-assert "valid output action down/up"
@@ -33,11 +33,11 @@
   #t
   (frame? (make-frame 'out 1 '())))
 
-(test-equal "conflicting pk down/up invalid"
+(test-equal "conflicting pk press/release invalid"
   #f
   (frame? (make-frame 'in 4
-                      (list (make-event 'down 9)
-                            (make-event 'up 9)))))
+                      (list (make-event 'press 9)
+                            (make-event 'release 9)))))
 
 (test-equal "same-frame kc tap valid"
   #t
@@ -65,15 +65,15 @@
 
 (test-equal "bad frame time invalid"
   #f
-  (frame? (make-frame 'in 'bad (list (make-event 'down 1)))))
+  (frame? (make-frame 'in 'bad (list (make-event 'press 1)))))
 
 (test-equal "negative frame time invalid"
   #f
-  (frame? (make-frame 'in -1 (list (make-event 'down 1)))))
+  (frame? (make-frame 'in -1 (list (make-event 'press 1)))))
 
 (test-equal "frame time outside clock domain invalid"
   #f
-  (frame? (make-frame 'in 65536 (list (make-event 'down 1)))))
+  (frame? (make-frame 'in 65536 (list (make-event 'press 1)))))
 
 (test-assert "ensure-frame raises on invalid"
   (guard (exn

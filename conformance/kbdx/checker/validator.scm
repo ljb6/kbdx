@@ -1,4 +1,4 @@
-;; Trace validator v1 (grouped binding events). Ghost state tracks presses,
+;; Trace validator v1. Ghost state tracks physical presses, observable intents,
 ;; outputs, and layers to enforce cross-event invariants.
 ;;
 ;; Environment violations -> (ASSUME #f)
@@ -66,22 +66,22 @@
 (define (fw-violation! msg)
   (error msg))
 
-(define (process-input-event! event st)
+(define (process-edge! event st)
   (let ((op (car event))
         (pk (cadr event)))
     (cond
-      ((eq? op 'down)
+      ((eq? op 'press)
        (let ((pressed (state-pressed st)))
          (when (hash-table-exists? pressed pk)
            (env-violation!))
          (hash-table-set! pressed pk 0)))
-      ((eq? op 'up)
+      ((eq? op 'release)
        (let* ((pressed (state-pressed st))
               (present? (hash-table-exists? pressed pk)))
          (when (not present?) (env-violation!))
-         (let ((bind-count (hash-table-ref/default pressed pk 0)))
-           (when (<= bind-count 0)
-             (fw-violation! "missing bind in press interval"))
+         (let ((latch-count (hash-table-ref/default pressed pk 0)))
+           (when (<= latch-count 0)
+             (fw-violation! "missing latch in press interval"))
            (hash-table-delete! pressed pk))))
       (else
        (fw-violation! "unsupported input event")))))
@@ -92,11 +92,11 @@
      (state-inc! (state-outs st) (cadr event)))
     ((up)
      (state-dec! (state-outs st) (cadr event) "output up without down"))
-    ((bind)
+    ((latch)
      (let* ((pk (cadr event))
             (pressed (state-pressed st))
             (present? (hash-table-exists? pressed pk)))
-       (when (not present?) (fw-violation! "bind without press"))
+       (when (not present?) (fw-violation! "latch without press"))
        (state-inc! pressed pk)))
     ((add)
      (state-inc! (state-layers st) (cadr event)))
@@ -115,7 +115,7 @@
            (env-violation!)
            (fw-violation! "malformed non-input frame")))
       ((input-frame? frame)
-       (for-each (lambda (event) (process-input-event! event st))
+       (for-each (lambda (event) (process-edge! event st))
                  (frame-events frame)))
       ((output-frame? frame)
        (for-each (lambda (event) (process-output-event! event st))
@@ -143,17 +143,17 @@
   (trace-push! frame)
   frame)
 
-(define (input->synthetic-bind-frame frame)
+(define (input->synthetic-latch-frame frame)
   (if (input-frame? frame)
-      (let ((binds
+      (let ((latches
              (fold-right
               (lambda (event acc)
-                (if (and (pair? event) (eq? (car event) 'down))
-                    (cons (make-event 'bind (cadr event) 'B_SYN) acc)
+                (if (and (pair? event) (eq? (car event) 'press))
+                    (cons (make-event 'latch (cadr event) 'L_SYN) acc)
                     acc))
               '()
               (frame-events frame))))
-        (and (pair? binds) (make-frame 'out (frame-ts frame) binds)))
+        (and (pair? latches) (make-frame 'out (frame-ts frame) latches)))
       #f))
 
 (define (make-stream-validator-task done-ch in-ch out-ch synth-frame older-output?)

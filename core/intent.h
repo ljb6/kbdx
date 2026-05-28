@@ -8,7 +8,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-/* intent = binder output event (press/release of a resolved output). */
+/* intent = binder output intent event (down/up of a resolved output). */
 
 enum intent_kind {
     INTENT_KIND_NONE = 0,
@@ -19,7 +19,7 @@ enum intent_kind {
 
 struct intent {
     enum intent_kind kind;
-    bool press;
+    bool down;
     union {
         uint8_t keycode; /* HID keycode */
         uint8_t mods;    /* modifier bitmask */
@@ -33,9 +33,9 @@ intent_kind(struct intent in)
     return in.kind;
 }
 static inline bool
-intent_press(struct intent in)
+intent_down(struct intent in)
 {
-    return in.press;
+    return in.down;
 }
 static inline uint8_t
 intent_keycode(const struct intent *in)

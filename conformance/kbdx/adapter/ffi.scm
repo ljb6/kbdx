@@ -1,14 +1,14 @@
-;; Conversion helpers at the boundary between physical input, C FFI objects, and
-;; the abstract event vocabulary used by the conformance checks.
+;; Conversion helpers at the boundary between edge events, C FFI objects, and
+;; the frame event vocabulary used by the conformance checks.
 
-(define (input-event->kevent-raw event)
+(define (edge-event->edge-byte event)
   (if (and (pair? event)
-           (or (eq? (car event) 'down) (eq? (car event) 'up)))
+           (or (eq? (car event) 'press) (eq? (car event) 'release)))
       (+ (* 2 (cadr event))
-         (if (eq? (car event) 'down) 1 0))
+         (if (eq? (car event) 'press) 1 0))
       #f))
 
-(define (make-intent->event kind press keycode action-name-hash
+(define (make-intent->event kind down keycode action-name-hash
                             action-arg-u16 key-kind action-kind
                             hash->action-name)
   (lambda (intent)
@@ -18,7 +18,7 @@
          (let* ((code (keycode intent))
                 (kc (keycode->kc-symbol code)))
            (ASSERT kc "not a mapped keycode")
-           (if (press intent)
+           (if (down intent)
                (make-event 'down kc)
                (make-event 'up kc))))
         ((= k action-kind)
@@ -26,7 +26,7 @@
                 (name (hash->action-name hash))
                 (arg (action-arg-u16 intent)))
            (ASSERT name "action intent without observable name")
-           (if (press intent)
+           (if (down intent)
                (make-event 'action 'down name arg)
                (make-event 'action 'up name arg))))
         (else #f)))))

@@ -144,10 +144,11 @@
         (die "invalid modifier: " sym
              " (expected one of CTRL SHIFT ALT SUPER RIGHT_ALT)")))))
 
-(define (kidx col row)
+(define (physical-key-index col row)
   (let ((c (ensure-int col "col"))
         (r (ensure-int row "row")))
-    (when (or (> c 15) (> r 7)) (die "kidx out of range: (" c "," r ")"))
+    (when (or (> c 15) (> r 7))
+      (die "physical key index out of range: (" c "," r ")"))
     (+ (* r 16) c)))
 
 (define (binding-none? b)
@@ -251,7 +252,7 @@
 
 (define (layer-set! layer-used layer-cells l col row binding)
   (unless (binding-none? binding)
-    (let* ((idx (kidx col row))
+    (let* ((idx (physical-key-index col row))
            (used (vector-ref layer-used l))
            (cells (vector-ref layer-cells l)))
       (if (vector-ref used idx)
@@ -824,7 +825,7 @@
       (display hdr out)
       (display "\"\n" out))
     includes)
-  (display "#include \"kidx.h\"\n\n" out)
+  (display "#include \"pk.h\"\n\n" out)
   (display "const struct layer keymap[] KEYMAP_STORAGE = {\n" out)
   (let* ((layers (vector-length names))
          (km-size (vector-length (vector-ref layer-cells 0))))
@@ -842,7 +843,7 @@
                 (let ((col (modulo i 16))
                       (row (quotient i 16))
                       (b (vector-ref cells i)))
-                  (display "            [KIDX(" out)
+                  (display "            [PK(" out)
                   (display (number->string col) out)
                   (display ", " out)
                   (display (number->string row) out)
