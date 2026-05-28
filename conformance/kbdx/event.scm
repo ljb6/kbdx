@@ -193,7 +193,6 @@
   (or (input-frame? frame)
       (output-frame? frame)))
 
-(define (assert-frame frame)
-  (unless (frame? frame)
-    (error "invalid frame" frame))
+(define (ensure-frame frame)
+  (ASSERT (frame? frame) (list "invalid frame" frame))
   frame)

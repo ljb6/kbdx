@@ -7,7 +7,7 @@
     make-frame make-event
     filter-events observable-output
     input-event? output-event?
-    frame? assert-frame
+    frame? ensure-frame
     frame-kind frame-ts frame-events
     event-op event-pk
     input-frame? output-frame?)

@@ -51,7 +51,7 @@
     (u8write! out (twi-model-last-read-byte))
     rc))
 
-(define (assert-log expected)
+(define (ensure-log expected)
   (ASSERT (equal? (twi-model-log) expected) expected))
 
 (define (push-statuses! . xs)
@@ -95,7 +95,7 @@
         ((eq? scenario 'first)
          (ASSERT (= rc #xFF) 'init-first-fails)
          (ASSERT (not (left_hand_ready)) 'init-first-not-ready)
-         (assert-log '((twi_init) (twi_start) (twi_stop))))
+         (ensure-log '((twi_init) (twi_start) (twi_stop))))
         ((eq? scenario 'second)
          (ASSERT (= rc #xFF) 'init-second-fails)
          (ASSERT (not (left_hand_ready)) 'init-second-not-ready)
@@ -123,7 +123,7 @@
     (if (eq? scenario 'not-ready)
         (begin
           (ASSERT (= (left_hand_read_col 0) #xFF) 'not-ready-value)
-          (assert-log '()))
+          (ensure-log '()))
         (begin
           (prepare-left-hand!)
           (cond
@@ -139,7 +139,7 @@
                 (cond
                   ((eq? scenario 'drive)
                    (ASSERT (= value #xFF) 'drive-fails)
-                   (assert-log
+                   (ensure-log
                      '((twi_start)
                        (twi_write 64)
                        (twi_write 18)
@@ -147,7 +147,7 @@
                        (twi_stop))))
                   ((eq? scenario 'read)
                    (ASSERT (= value #xFF) 'read-fails)
-                   (assert-log
+                   (ensure-log
                      '((twi_start)
                        (twi_write 64)
                        (twi_write 18)
@@ -158,7 +158,7 @@
                        (twi_stop))))
                   (else
                     (ASSERT (= value #xA5) 'read-success)
-                    (assert-log
+                    (ensure-log
                       '((twi_start)
                         (twi_write 64)
                         (twi_write 18)
@@ -177,7 +177,7 @@
     (cond
       ((eq? scenario 'not-ready)
        (ASSERT (= (left_hand_release) 0) 'release-not-ready)
-       (assert-log '()))
+       (ensure-log '()))
       (else
         (prepare-left-hand!)
         (twi-model-reset!)
@@ -187,7 +187,7 @@
             ((eq? scenario 'write-fails)
              (ASSERT (= rc #xFF) 'release-fails)
              (ASSERT (left_hand_ready) 'release-stays-ready)
-             (assert-log
+             (ensure-log
                '((twi_start)
                  (twi_write 64)
                  (twi_write 18)
@@ -196,7 +196,7 @@
             (else
               (ASSERT (= rc 0) 'release-success)
               (ASSERT (not (left_hand_ready)) 'release-clears-ready)
-              (assert-log
+              (ensure-log
                 '((twi_start)
                   (twi_write 64)
                   (twi_write 18)

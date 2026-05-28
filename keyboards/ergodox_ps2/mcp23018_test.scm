@@ -46,7 +46,7 @@
     (u8write! out (twi-model-last-read-byte))
     rc))
 
-(define (assert-log expected)
+(define (ensure-log expected)
   (ASSERT (equal? (twi-model-log) expected) expected))
 
 (define (run-init-test)
@@ -77,7 +77,7 @@
       (cond
         ((eq? scenario 'first)
          (ASSERT (= rc #x11) 'init-first-fails)
-         (assert-log '((twi_start) (twi_stop))))
+         (ensure-log '((twi_start) (twi_stop))))
         ((eq? scenario 'second)
          (ASSERT (= rc #x22) 'init-second-fails)
          (ASSERT (= (length (twi-model-log)) 8) 'init-second-log-len))
@@ -89,7 +89,7 @@
          (ASSERT (= (length (twi-model-log)) 20) 'init-fourth-log-len))
         (else
           (ASSERT (= rc 0) 'init-success)
-          (assert-log
+          (ensure-log
             '((twi_start)
               (twi_write 64)
               (twi_write 10)
@@ -134,7 +134,7 @@
       (cond
         ((eq? scenario 'drive)
          (ASSERT (= rc #x44) 'drive-fails)
-         (assert-log
+         (ensure-log
            '((twi_start)
              (twi_write 64)
              (twi_write 18)
@@ -143,7 +143,7 @@
         ((eq? scenario 'read)
          (ASSERT (= rc #x55) 'read-fails)
          (ASSERT (= rows-value #x5A) 'read-byte)
-         (assert-log
+         (ensure-log
            '((twi_start)
              (twi_write 64)
              (twi_write 18)
@@ -155,7 +155,7 @@
         (else
           (ASSERT (= rc 0) 'read-success)
           (ASSERT (= rows-value #xA5) 'read-value)
-          (assert-log
+          (ensure-log
             '((twi_start)
               (twi_write 64)
               (twi_write 18)

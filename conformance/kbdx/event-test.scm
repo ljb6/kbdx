@@ -75,10 +75,10 @@
   #f
   (frame? (make-frame 'in 65536 (list (make-event 'down 1)))))
 
-(test-assert "assert-frame raises on invalid"
+(test-assert "ensure-frame raises on invalid"
   (guard (exn
           (else #t))
-    (assert-frame (make-frame 'out 7 (list (make-event 'down 'BAD))))
+    (ensure-frame (make-frame 'out 7 (list (make-event 'down 'BAD))))
     #f))
 
 (test-end "event")
