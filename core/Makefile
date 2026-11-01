@@ -12,32 +12,21 @@ SRCS.test!=		ls *_test.c
 BINS.test=		${SRCS.test:S/.c//}
 BINS.test=		${SRCS.test:.c=}
 
-SCMS.test=		$(wildcard *_test.scm)
-SCMS.test!=		ls *_test.scm
-LIBS.test=		${SCMS.test:S/_test.scm/_ffi.${SOEXT}/}
-LIBS.test=		${SCMS.test:_test.scm=_ffi.${SOEXT}}
-
 DEPS.matrix=		rbuf.o edge.o debouncer.o
 DEPS.binder=		rbuf.o edge.o keymap.o
 DEPS.ps2mouse=		ps2dec.o
-DEPS.ps2mouse_ffi=	ps2mouse.o ps2dec.o
 
-all: version.h ${BINS.test} ${LIBS.test}
-	@echo ${BINS.test} ${LIBS.test}
+all: version.h ${BINS.test}
+	@echo ${BINS.test}
 
 clean:
 	rm -rf *.o  *.dylib *.so ${BINS.test} *_ffi.c
 	@rm -rf *.gcno *.gcda *.gcov *.d version.h
 
-test: version.h ${BINS.test} ${LIBS.test}
-	$Qfor t in ${BINS.test}; do \
+test: version.h ${BINS.test}
+	$Qset -e; for t in ${BINS.test}; do \
 		printf "[TEST] %s... " $$t; \
 		./$$t; \
-	done
-	$Qfor t in ${SCMS.test}; do \
-		lib="$$(basename $$t _test.scm)_ffi.${SOEXT}"; \
-		printf "[TEST] %s... " "$$t"; \
-		${SCHEME} "./$$t" "$$lib"; \
 	done
 
 coverage: clean
@@ -52,3 +41,8 @@ format:
 
 # Relink the arithmetic test whenever its implementation changes.
 isqrt_test: isqrt_test.o isqrt.o
+
+DEPS.trackpoint= isqrt.o ps2dec.o now.o
+trackpoint_test: trackpoint_test.o trackpoint.o ${DEPS.trackpoint}
+trackpoint_timing_test: trackpoint_timing_test.o trackpoint.o ${DEPS.trackpoint}
+	${CC} ${LDFLAGS} -o $@ trackpoint_timing_test.o trackpoint.o ${DEPS.trackpoint} -lm
