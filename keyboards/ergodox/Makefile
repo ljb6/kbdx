@@ -3,7 +3,7 @@ include ../../testing.mk
 
 .PHONY: all build firmware test size info flash clean
 
-KBD_KEYMAP?=	keyboard
+KBD_KEYMAP?=	default
 
 all: build
 

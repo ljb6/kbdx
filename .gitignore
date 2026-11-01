@@ -18,3 +18,15 @@ conformance/kbdx/checker/*.log
 core/version.h
 keyboards/*/keyboard.c
 keyboards/*/keyboard.h
+
+# Local motion research and generated plots are not project sources.
+/CHANGE.md
+/smoothing*.scm
+/smoothing*.svg
+/smoothing.html
+/tolplot.scm
+/tolplot.sld
+/trackpoint*.scm
+/trackpoint*.svg
+/trackpoint*.html
+/trackpoint*.dat

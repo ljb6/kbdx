@@ -7,6 +7,7 @@ CFLAGS+=		-I${COREDIR}
 CFLAGS+=		-Imock/include
 CFLAGS.ffi+=		-I${COREDIR}
 CFLAGS.ffi+=		-Imock/include
+KBD_KEYMAP?=		default
 
 SRCS.test=		$(wildcard *_test.c)
 SRCS.test!=		ls *_test.c
@@ -34,9 +35,9 @@ clean:
 	@printf 'done'
 
 keyboard.h: ${KBDX}
-keyboard.h keyboard.c: keyboard.kbd
+keyboard.h keyboard.c: ${KBD_KEYMAP}.kbd
 	@printf '     KBDX\t$@...'
-	@${MAKE} -sf Makefile.firmware $@
+	@${MAKE} -sf Makefile.firmware KBD_KEYMAP="${KBD_KEYMAP}" $@
 	@printf 'done\n'
 
 .SUFFIXES: _test.log

@@ -1,7 +1,7 @@
 # Ergodox+PS/2 Firmware And Tests
 
 This directory contains the firmware, generated keyboard config, and
-keyboard-specific host-side tests for `ergodox_ps2`.
+keyboard-specific host-side tests for `ergodox`.
 
 This is a modified stock Ergodox. It is a hardware variant with a
 PS/2 mouse module wired into the controller. The important non-standard
@@ -21,7 +21,7 @@ to PD2 and PD5 respectively.
 
 - `Makefile` is the top-level entrypoint.
 - `Makefile.firmware` builds the AVR firmware.
-- `Makefile.test` builds and runs `ergodox_ps2` host-side tests.
+- `Makefile.test` builds and runs `ergodox` host-side tests.
 - `keyboard.kbd` is the keymap input consumed by `./kbdx`.
 - `mcp23018_test.scm` exercises real `mcp23018.c` through Mockoto `twi` mocks
   and chibi-c bindings.
@@ -34,25 +34,25 @@ to PD2 and PD5 respectively.
 Check, generate, and inspect the keymap through the public CLI:
 
 ```sh
-./kbdx keyboards/ergodox_ps2/keyboard.kbd --check
-./kbdx keyboards/ergodox_ps2/keyboard.kbd --generate
-./kbdx keyboards/ergodox_ps2/keyboard.kbd --info
+./kbdx keyboards/ergodox/keyboard.kbd --check
+./kbdx keyboards/ergodox/keyboard.kbd --generate
+./kbdx keyboards/ergodox/keyboard.kbd --info
 ```
 
 Build firmware through the keyboard Makefile:
 
 ```sh
-make -C keyboards/ergodox_ps2 build
+make -C keyboards/ergodox build
 ```
 
 Upload the firmware with `teensy_loader_cli`:
 
 ```sh
-make -C keyboards/ergodox_ps2 flash
+make -C keyboards/ergodox flash
 ```
 
-Run `ergodox_ps2` host-side tests:
+Run `ergodox` host-side tests:
 
 ```sh
-make -C keyboards/ergodox_ps2 test
+make -C keyboards/ergodox test
 ```

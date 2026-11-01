@@ -11,7 +11,7 @@ CFLAGS+=	-I.
 CFLAGS+=	-I${ROOTDIR}/core
 CFLAGS+=	-I${ROOTDIR}/deps/pjrc
 AVR_SIZE=	avr-size
-KBD_KEYMAP?=	keyboard
+KBD_KEYMAP?=	default
 KBD_INPUT=	${KBD_KEYMAP}.kbd
 
 SRCS=		main.c
