@@ -49,3 +49,6 @@ version.h: version.h.in ../.versionize.sh
 format:
 	@find . -name '*.h' -exec clang-format -i --style=file {} +
 	@find . -name '*.c' -exec clang-format -i --style=file {} +
+
+# Relink the arithmetic test whenever its implementation changes.
+isqrt_test: isqrt_test.o isqrt.o
