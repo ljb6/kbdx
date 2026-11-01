@@ -6,12 +6,32 @@
 #include <string.h>
 #include <util/delay.h>
 
+#ifdef DEBUG_KEYS
+#include <stdio.h>
+#endif
+
 static uint8_t mouse_buttons_keys;
+static uint8_t modifier_counts[8];
+
+#define TRACKED_MODIFIERS                                                     \
+    (uint8_t)(MOD_CTRL | MOD_SHIFT | MOD_ALT | MOD_SUPER | MOD_RALT)
 
 uint8_t
 action_mouse_buttons_current(void)
 {
     return (uint8_t)(mouse_buttons_keys & 0x07u);
+}
+
+static void
+send_keyboard_report(void)
+{
+    (void)usb_keyboard_send();
+}
+
+void
+action_mouse_send(int8_t dx, int8_t dy, bool scroll)
+{
+    (void)usb_mouse(action_mouse_buttons_current(), dx, dy, scroll);
 }
 
 static void
@@ -24,14 +44,56 @@ send_tap_with_mods(uint8_t mods, uint8_t key)
     keyboard_modifier_keys = (uint8_t)(saved_mods | mods);
     memset(keyboard_keys, 0, sizeof(keyboard_keys));
     keyboard_keys[0] = key;
-    usb_keyboard_send();
+    send_keyboard_report();
 
     keyboard_keys[0] = 0;
-    usb_keyboard_send();
+    send_keyboard_report();
 
     keyboard_modifier_keys = saved_mods;
     memcpy(keyboard_keys, saved_keys, sizeof(saved_keys));
-    usb_keyboard_send();
+    send_keyboard_report();
+}
+
+void
+action_shifted_key(struct binder *bnd, bool press, action_arg arg)
+{
+    (void)bnd;
+    if (press)
+        send_tap_with_mods(MOD_SHIFT, arg.u8[0]);
+}
+
+static uint8_t
+active_modifier_bits(void)
+{
+    uint8_t mods = 0;
+    for (uint8_t bit = 0; bit < 8; ++bit) {
+        if (modifier_counts[bit])
+            mods |= (uint8_t)(1u << bit);
+    }
+    return (uint8_t)(mods & TRACKED_MODIFIERS);
+}
+
+static bool
+apply_modifier_intent(bool down, uint8_t mods)
+{
+    uint8_t old_mods = keyboard_modifier_keys;
+    mods &= TRACKED_MODIFIERS;
+
+    for (uint8_t bit = 0; bit < 8; ++bit) {
+        uint8_t mask = (uint8_t)(1u << bit);
+        if ((mods & mask) == 0)
+            continue;
+        if (down) {
+            if (modifier_counts[bit] != UINT8_MAX)
+                ++modifier_counts[bit];
+        } else if (modifier_counts[bit] > 0) {
+            --modifier_counts[bit];
+        }
+    }
+
+    keyboard_modifier_keys = (uint8_t)((old_mods & ~TRACKED_MODIFIERS) |
+                                       active_modifier_bits());
+    return keyboard_modifier_keys != old_mods;
 }
 
 static void
@@ -43,7 +105,7 @@ send_mac_unicode_hex(uint16_t codepoint)
 
     keyboard_modifier_keys = (uint8_t)(saved_mods | MOD_ALT);
     memset(keyboard_keys, 0, sizeof(keyboard_keys));
-    usb_keyboard_send();
+    send_keyboard_report();
 
     for (int shift = 12; shift >= 0; shift -= 4) {
         uint8_t nib = (uint8_t)((codepoint >> shift) & 0x0Fu);
@@ -99,19 +161,20 @@ send_mac_unicode_hex(uint16_t codepoint)
                 break;
         }
         keyboard_keys[0] = key;
-        usb_keyboard_send();
+        send_keyboard_report();
         keyboard_keys[0] = 0;
-        usb_keyboard_send();
+        send_keyboard_report();
     }
 
     keyboard_modifier_keys = saved_mods;
     memcpy(keyboard_keys, saved_keys, sizeof(saved_keys));
-    usb_keyboard_send();
+    send_keyboard_report();
 }
 
 static void
 enter_bootloader(void)
 {
+#ifdef __AVR__
     UDCON  = 1;
     USBCON = (1 << FRZCLK);
     UCSR1B = 0;
@@ -142,6 +205,7 @@ enter_bootloader(void)
 
     *((volatile uint16_t *)0x0800u) = 0x7777u;
     asm volatile("jmp 0x7E00");
+#endif
 }
 
 void
@@ -154,7 +218,7 @@ action_mouse_button(struct binder *bnd, bool press, action_arg arg)
     } else {
         mouse_buttons_keys &= (uint8_t)~mask;
     }
-    usb_mouse(action_mouse_buttons_current(), 0, 0, false);
+    action_mouse_send(0, 0, false);
 }
 
 void
@@ -163,7 +227,7 @@ action_mouse_scroll(struct binder *bnd, bool press, action_arg arg)
     (void)bnd;
     (void)arg;
     trackpoint_scroll(&g_trackpoint, press);
-    usb_mouse(action_mouse_buttons_current(), 0, 0, true);
+    action_mouse_send(0, 0, true);
 }
 
 void
@@ -175,7 +239,7 @@ action_mouse_reset(struct binder *bnd, bool press, action_arg arg)
         return;
     trackpoint_reset(&g_trackpoint);
     reset_mouse_transport();
-    usb_mouse(action_mouse_buttons_current(), 0, 0, 0);
+    action_mouse_send(0, 0, 0);
 }
 
 void
@@ -258,22 +322,12 @@ apply_intent(struct binder *bnd, const struct intent *in)
                 break;
         }
         if (dx || dy) {
-            usb_mouse(action_mouse_buttons_current(), dx, dy, 0);
+            action_mouse_send(dx, dy, 0);
         }
     }
 
     if (in->kind == INTENT_KIND_MOD) {
-        uint8_t m = in->v.mods;
-        if (down) {
-            uint8_t next           = (uint8_t)(keyboard_modifier_keys | m);
-            changed                = next != keyboard_modifier_keys;
-            keyboard_modifier_keys = next;
-        } else {
-            uint8_t next = (uint8_t)(keyboard_modifier_keys & (uint8_t)~m);
-            changed      = next != keyboard_modifier_keys;
-            keyboard_modifier_keys = next;
-        }
-        return changed;
+        return apply_modifier_intent(down, in->v.mods);
     }
     if (in->kind == INTENT_KIND_KEY) {
         uint8_t key = in->v.keycode;
@@ -303,4 +357,53 @@ apply_intent(struct binder *bnd, const struct intent *in)
         in->v.action.fn(bnd, down, in->v.action.arg);
     }
     return changed;
+}
+
+void
+apply_intents(struct binder *bnd, intent_rbuf *intents)
+{
+    bool keyboard_dirty  = false;
+    uint8_t pending_keys[6] = {0};
+    uint8_t pending_mods    = 0;
+
+    while (!intent_rbuf_empty(intents)) {
+        struct intent in;
+        if (!intent_rbuf_pop(intents, &in))
+            break;
+#ifdef DEBUG_KEYS
+        if (in.kind == INTENT_KIND_KEY) {
+            printf("key %s %u\r\n", in.down ? "down" : "up", in.v.keycode);
+        }
+#endif
+        if (keyboard_dirty) {
+            bool flush = false;
+            if (in.kind == INTENT_KIND_KEY && !in.down) {
+                for (uint8_t i = 0; i < 6; ++i)
+                    flush = flush || pending_keys[i] == in.v.keycode;
+            } else if (in.kind == INTENT_KIND_MOD && !in.down) {
+                flush = (pending_mods & in.v.mods) != 0;
+            }
+            if (flush) {
+                send_keyboard_report();
+                keyboard_dirty = false;
+                memset(pending_keys, 0, sizeof(pending_keys));
+                pending_mods = 0;
+            }
+        }
+        if (apply_intent(bnd, &in)) {
+            keyboard_dirty = true;
+            if (in.kind == INTENT_KIND_KEY && in.down) {
+                for (uint8_t i = 0; i < 6; ++i) {
+                    if (pending_keys[i] == 0) {
+                        pending_keys[i] = in.v.keycode;
+                        break;
+                    }
+                }
+            } else if (in.kind == INTENT_KIND_MOD && in.down) {
+                pending_mods |= in.v.mods;
+            }
+        }
+    }
+    if (keyboard_dirty)
+        send_keyboard_report();
 }

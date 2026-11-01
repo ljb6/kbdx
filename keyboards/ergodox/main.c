@@ -183,20 +183,7 @@ main(void)
         binder_update(&g_bnd, &g_edgebuf, &g_intbuf);
 
         /* STEP 4. process intents from binder */
-        bool keyboard_dirty = false;
-        while (!intent_rbuf_empty(&g_intbuf)) {
-            struct intent in;
-            if (!intent_rbuf_pop(&g_intbuf, &in))
-                break;
-#ifdef DEBUG_KEYS
-            if (in.kind == INTENT_KIND_KEY) {
-                printf("key %s %u\r\n", in.down ? "down" : "up", in.v.keycode);
-            }
-#endif
-            keyboard_dirty = apply_intent(&g_bnd, &in) || keyboard_dirty;
-        }
-        if (keyboard_dirty)
-            usb_keyboard_send();
+        apply_intents(&g_bnd, &g_intbuf);
 
         /* STEP 5. PS/2 feed (e.g., trackpoint) */
         while (ps2_ready()) {

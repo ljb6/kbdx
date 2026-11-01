@@ -25,15 +25,51 @@ DEPS.mcp23018_ffi=	mcp23018.o twi_mock.o
 HDRS.mcp23018_ffi=	twi_mock.h
 DEPS.left_hand_ffi=	left_hand.o twi_mock.o mcp23018.o
 HDRS.left_hand_ffi=	twi_mock.h mcp23018.h
+DEPS.actions_ffi=	actions.o actions_test_storage.o
+DEPS.actions_ffi+=	usb_mock.o info_mock.o trackpoint_mock.o
+DEPS.actions_ffi+=	${COREDIR}/rbuf.o
+HDRS.actions_ffi=	mock/include/usb.h
+HDRS.actions_ffi+=	${COREDIR}/intent.h
+HDRS.actions_ffi+=	${COREDIR}/keycodes.h
+HDRS.actions_ffi+=	usb_mock.h
+MFLAGS.actions_ffi+=	--include-static
+
+usb_mock.c: mock/include/usb.h
+	@printf '     MOCK\t$@... '
+	$Q${MOCKOTO} --mode c mock/include/usb.h -- \
+		${CFLAGS.ffi} -resource-dir "$$(${CLANG} -print-resource-dir)" > "$@"
+	@printf 'done\n'
+
+usb_mock.h: mock/include/usb.h
+	@printf '     MOCK\t$@... '
+	$Q${MOCKOTO} --mode h mock/include/usb.h -- \
+		${CFLAGS.ffi} -resource-dir "$$(${CLANG} -print-resource-dir)" > "$@"
+	@printf 'done\n'
+
+trackpoint_mock.c: ${COREDIR}/trackpoint.h
+	@printf '     MOCK\t$@... '
+	$Q${MOCKOTO} --mode c ${COREDIR}/trackpoint.h -- \
+		${CFLAGS.ffi} -resource-dir "$$(${CLANG} -print-resource-dir)" > "$@"
+	@printf 'done\n'
+
+usb_mock.o: usb_mock.c
+info_mock.o: info_mock.c
+trackpoint_mock.o: trackpoint_mock.c
+
+# Relink native bindings before using cached Scheme test results.
+actions_ffi.${SOEXT}: ${DEPS.actions_ffi}
+left_hand_ffi.${SOEXT}: ${DEPS.left_hand_ffi}
 
 all: test
 
+keyboard.o: keyboard.c
+
 test: keyboard.h ${BINS.test}
-	$Qfor t in ${BINS.test}; do \
+	$Qset -e; for t in ${BINS.test}; do \
 		printf "[TEST] %s... " $$t; \
 		./$$t; \
 	done
-	$Qset -- ${SCMS.test}; \
+	$Qset -e; set -- ${SCMS.test}; \
 	if ${MOCKOTO_READY} "${MOCKOTO}" "${CLANG}"; \
 	then \
 		${MAKE} -f ${MKFILE} ${LIBS.test} ${LOGS.test}; \
@@ -54,9 +90,19 @@ keyboard.h keyboard.c: ${KBD_KEYMAP}.kbd
 	@${MAKE} -sf Makefile.firmware KBD_KEYMAP="${KBD_KEYMAP}" $@
 	@printf 'done\n'
 
+actions_test.log: actions_ffi.${SOEXT}
+left_hand_test.log: left_hand_ffi.${SOEXT}
+mcp23018_test.log: mcp23018_ffi.${SOEXT}
+
 .SUFFIXES: _test.log
 _test.scm_test.log:
-	@lib="$*_ffi.${SOEXT}"
 	@printf "     TEST\t%s... " "$<"
-	@${SCHEME} $< $*_ffi.${SOEXT} > $@
+	@if ${SCHEME} "$<" "$*_ffi.${SOEXT}" > "$@.tmp"; then \
+		mv "$@.tmp" "$@"; \
+	else \
+		status=$$?; \
+		cat "$@.tmp"; \
+		rm -f "$@.tmp" "$@"; \
+		exit $$status; \
+	fi
 	@printf 'done\n'

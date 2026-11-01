@@ -42,6 +42,29 @@ intent_keycode(const struct intent *in)
 {
     return in ? in->v.keycode : 0;
 }
+static inline uint8_t
+intent_mods(const struct intent *in)
+{
+    return in ? in->v.mods : 0;
+}
+static inline void
+intent_set_mod(struct intent *in, bool down, uint8_t mods)
+{
+    if (!in)
+        return;
+    in->kind   = INTENT_KIND_MOD;
+    in->down   = down;
+    in->v.mods = mods;
+}
+static inline void
+intent_set_key(struct intent *in, bool down, uint8_t keycode)
+{
+    if (!in)
+        return;
+    in->kind      = INTENT_KIND_KEY;
+    in->down      = down;
+    in->v.keycode = keycode;
+}
 static inline uint16_t
 intent_action_arg_u16(const struct intent *in)
 {
