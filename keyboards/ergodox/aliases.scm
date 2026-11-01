@@ -7,8 +7,6 @@
   (list 'ACT 'action_mac_unicode_hex code))
 
 (define-alias BTL '(ACT action_bootloader 0))
-(define-alias SM- '(ACT action_mouse_less_smooth 0))
-(define-alias SM+ '(ACT action_mouse_more_smooth 0))
 (define-alias RST '(ACT action_mouse_reset 0))
 (define-alias λ- '(ACT action_input_source_prev 0))
 (define-alias λ+ '(ACT action_input_source_next 0))

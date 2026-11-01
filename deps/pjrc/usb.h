@@ -25,13 +25,14 @@
 #define USB_SERIAL_H__
 
 #include <stdint.h>
+#include <stdbool.h>
 
 void usb_init(void);			// initialize everything
 uint8_t usb_configured(void);		// is the USB port configured
 
 int8_t usb_keyboard_press(uint8_t key, uint8_t modifier);
 int8_t usb_keyboard_send(void);
-uint8_t usb_mouse(uint8_t btns, int8_t dx, int8_t dy, int8_t wheel);
+uint8_t usb_mouse(uint8_t btns, int8_t dx, int8_t dy, bool wheel);
 int8_t usb_extra_send(uint8_t report_id, uint16_t data);
 int8_t usb_extra_consumer_send(void);
 

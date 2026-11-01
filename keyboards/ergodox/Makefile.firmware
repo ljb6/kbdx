@@ -6,6 +6,7 @@ CFLAGS+=	-mmcu=atmega32u4
 CFLAGS+=	--param=min-pagesize=0
 CFLAGS+=	-DF_CPU=16000000UL
 CFLAGS+=	-DLOG_LEVEL=DEBUG
+CFLAGS+=	-DPS2DEC_LOG_BAD_PACKETS=0
 CFLAGS+=	-MMD -MP
 CFLAGS+=	-I.
 CFLAGS+=	-I${ROOTDIR}/core
@@ -25,10 +26,10 @@ SRCS+=		led.c
 SRCS+=		ps2.c
 SRCS+=		twi.c
 SRCS+=		keyboard.c
-SRCS+=		${ROOTDIR}/core/ps2mouse.c
+SRCS+=		${ROOTDIR}/core/trackpoint.c
+SRCS+=		${ROOTDIR}/core/isqrt.c
 SRCS+=		${ROOTDIR}/core/edge.c
 SRCS+=		${ROOTDIR}/core/rbuf.c
-SRCS+=		${ROOTDIR}/core/now.c
 SRCS+=		${ROOTDIR}/core/debouncer.c
 SRCS+=		${ROOTDIR}/core/keycodes.c
 SRCS+=		${ROOTDIR}/core/matrix.c

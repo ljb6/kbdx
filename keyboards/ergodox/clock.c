@@ -1,5 +1,7 @@
 #include "clock.h"
 
+#include "now.h"
+
 #include <avr/interrupt.h>
 #include <avr/io.h>
 
@@ -27,6 +29,8 @@ clock_read(void)
     cli();
     uint32_t ovf = timer1_overflows;
     uint16_t t   = TCNT1;
+    /* An RX interrupt can run before the pending overflow ISR. */
+    if ((TIFR1 & _BV(TOV1)) && t < 0x8000u) ++ovf;
     SREG         = sreg;
     return (ovf << 16) | t;
 }
@@ -35,6 +39,12 @@ ticks
 clock_ticks_per_second(void)
 {
     return F_CPU / 64;
+}
+
+uint16_t
+millis(void)
+{
+    return (uint16_t)(clock_read() / (clock_ticks_per_second() / 1000));
 }
 
 ISR(TIMER1_OVF_vect)

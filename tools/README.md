@@ -245,3 +245,90 @@ and `PGD`.
 The standard alias groups do not define aliases that lower to `(ACT ...)`.
 Action aliases depend on keyboard firmware functions, so define them in the
 keyboard file or in a keyboard-specific library.
+
+## TrackPoint motion settings
+
+The firmware uses counts per packet. Below saturation, output is the raw
+movement multiplied by the lever compensation gain. At saturation entry,
+the estimate starts at `124 * gain`; continued saturation makes it rise toward
+124. Both keyboards share a circular vector limit of **124 counts per packet**
+before pointer/scroll output scaling. There is no packet-rate assumption or
+counts-per-second ceiling.
+
+```scheme
+(trackpoint
+  (pointer (input-damp 5/26)
+           (orientation 1 1)
+           (rise-time-ms 600)
+           (fastest-rise-time-ms 400)
+           (quantization-scale 1))
+  (scroll (input-damp 5/26)
+          (orientation -1 1)
+          (rise-time-ms 600)
+          (fastest-rise-time-ms 400)
+          (quantization-scale 1/32)))
+```
+
+`input-damp` is output counts per input count, rounded to Q8. Coefficients
+accept ratios from 0 to 1, or legacy Q8 integers from 2 to 256. Each
+orientation component is ±1. The supplied keymaps compensate the lever
+length with `gain = 5 / length-mm`:
+
+| Keyboard | Lever | Input gain | Scroll output scale |
+| --- | --- | --- | --- |
+| MiniDox default | 8 mm | 5/8 (160/256) | 1/64 |
+| ErgoDox default and custom | 26 mm | 5/26 (49/256) | 1/32 |
+
+Elapsed milliseconds control the rise, not the amount emitted per packet.
+`rise-time-ms` is the normal time to close 90% of the gap to 124
+(10–5,000 ms, default 600). Recent rising readings can choose a faster rate.
+`fastest-rise-time-ms` limits that boost (default 400), so a flat approach
+closes 90% in about 600 ms and a steep approach in about 400 ms. A nonzero
+fastest time must be between 10 and `rise-time-ms`; 0 leaves history uncapped.
+The rate is selected at saturation entry. In ideal arithmetic:
+
+```text
+fraction = 1 - 10^(-elapsed-ms / selected-rise-ms)
+estimate += fraction * (124 - estimate)
+```
+
+The firmware approximates this curve with integer 1 ms steps and fractional
+carry. It emits the resulting estimate once per received packet, including
+packets with the same timestamp (which do not advance the rise). More packets
+produce more movement, just as for the original 5 mm reference; the estimate
+at a given elapsed time is independent of how a continuing interval is split.
+The output vector is limited before mode scaling and retains fractional
+movement afterward. Integer reports can shift fractions between packets.
+
+Each received PS/2 byte is timestamped before queueing. Up to five unsaturated
+packet values within 40 ms guide the history fit. The first packet starts at
+the scaled reading without inventing an interval. A gap of at least 100 ms
+expires continuation; silence generates no motion. Release or reversal
+immediately returns to the measured value or starts the opposite estimate.
+Mode changes and invalid packets clear accumulated motion. Transport resync
+also discards partial packets while preserving a held scroll mode.
+
+Keymaps that omit individual settings inherit gain `5/26`, rise times
+`600`/`400` ms, pointer scale `1`, and scroll scale `1/32`. Keymaps with no
+TrackPoint form use the matching core fallback. MiniDox explicitly uses its
+8 mm gain and smaller scroll scale. Its `③⇕` binding enables scrolling
+immediately on press and restores pointing on release.
+
+The old `max-speed`, `recovery-band`, `recovery-alpha`, `recovery-beta`,
+`input-smoothing-alpha`, and `quantization-carry` fields are rejected by
+`--check` and `--generate`. Remove `max-speed`: the shared ceiling is fixed at
+124 counts per packet. Use the rise times to control saturation buildup;
+fractional carry is always enabled.
+
+Validation:
+
+```sh
+make -C core test
+make -C tools test
+make -C keyboards/ergodox build test
+```
+
+`make -C core test` includes `core/trackpoint_timing_test.c`, which compares the
+firmware's elapsed-time saturation rise against a floating-point oracle.
+The core test suite is entirely C. Scheme binder conformance checks run
+separately with `make -C conformance test`.

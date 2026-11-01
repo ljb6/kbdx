@@ -16,3 +16,7 @@
 #ifndef KEYMAP_SIZE
 #define KEYMAP_SIZE 128
 #endif
+
+#ifndef BINDING_NAMES
+#define BINDING_NAMES 1
+#endif

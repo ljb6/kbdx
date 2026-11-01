@@ -1,11 +1,9 @@
 #pragma once
 
+#include "config.h"
+
 #include <stdbool.h>
 #include <stdint.h>
-
-#ifndef BINDING_NAMES
-#define BINDING_NAMES 1
-#endif
 
 /* A compact 2-byte argument payload for actions. */
 typedef union action_arg {

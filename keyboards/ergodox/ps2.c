@@ -1,4 +1,5 @@
 #include "ps2.h"
+#include "now.h"
 
 #include <avr/interrupt.h>
 #include <avr/io.h>
@@ -74,12 +75,12 @@ ps2_ready(void)
 }
 
 uint8_t
-ps2_read(void)
+ps2_read(uint16_t *received_ms)
 {
-    uint8_t b = 0;
-    if (!g_rbuf || !rbuf_pop(g_rbuf, &b))
-        return 0;
-    return b;
+    struct ps2_byte b = {0, 0};
+    if (!g_rbuf || !rbuf_pop(g_rbuf, &b)) return 0;
+    *received_ms = b.ms;
+    return b.value;
 }
 
 ISR(USART1_RX_vect)
@@ -88,6 +89,7 @@ ISR(USART1_RX_vect)
     uint8_t status = UCSR1A & (_BV(FE1) | _BV(DOR1) | _BV(UPE1));
     uint8_t byte   = UDR1;
     if (status == 0 && g_rbuf) {
-        (void)rbuf_push(g_rbuf, &byte);
+        struct ps2_byte received = {millis(), byte};
+        (void)rbuf_push(g_rbuf, &received);
     }
 }

@@ -28,6 +28,8 @@
 #define USB_SERIAL_PRIVATE_INCLUDE
 #include "usb.h"
 
+#include <stdbool.h>
+
 #define UERST_MASK 0x7E
 
 /**************************************************************************
@@ -184,32 +186,36 @@ static const uint8_t PROGMEM debug_hid_report_desc[] = {
 
 // Mouse Protocol 1, HID 1.11 spec, Appendix B, page 59-60, with wheel extension
 static const uint8_t PROGMEM mouse_hid_report_desc[] = {
-    0x05, 0x01, // Usage Page (Generic Desktop)
-    0x09, 0x02, // Usage (Mouse)
-    0xA1, 0x01, // Collection (Application)
-    0x05, 0x09, //   Usage Page (Button) // 0x9 0x01
-    0x19, 0x01, //   Usage Minimum (Button #1)
-    0x29, 0x03, //   Usage Maximum (Button #3)
-    0x15, 0x00, //   Logical Minimum (0)
-    0x25, 0x01, //   Logical Maximum (1)
-    0x95, 0x03, //   Report Count (3)
-    0x75, 0x01, //   Report Size (1)
-    0x81, 0x02, //   Input (Data, Variable, Absolute)
-    0x95, 0x01, //   Report Count (1)
-    0x75, 0x05, //   Report Size (5)
-    0x81, 0x03, //   Input (Constant)
-    0x05, 0x01, //   Usage Page (Generic Desktop)
-    0x09, 0x30, //   Usage (X)
-    0x09, 0x31, //   Usage (Y)
-    0x15, 0x81, //   Logical Minimum (-127)
-    0x25, 0x7F, //   Logical Maximum (127)
-    0x75, 0x08, //   Report Size (8),
-    0x95, 0x02, //   Report Count (2),
-    0x81, 0x06, //   Input (Data, Variable, Relative)
-    0x09, 0x38, //   Usage (Wheel)
-    0x95, 0x01, //   Report Count (1),
-    0x81, 0x06, //   Input (Data, Variable, Relative)
-    0xC0        // End Collection
+    0x05, 0x01,       // Usage Page (Generic Desktop)
+    0x09, 0x02,       // Usage (Mouse)
+    0xA1, 0x01,       // Collection (Application)
+    0x05, 0x09,       //   Usage Page (Button) // 0x9 0x01
+    0x19, 0x01,       //   Usage Minimum (Button #1)
+    0x29, 0x03,       //   Usage Maximum (Button #3)
+    0x15, 0x00,       //   Logical Minimum (0)
+    0x25, 0x01,       //   Logical Maximum (1)
+    0x95, 0x03,       //   Report Count (3)
+    0x75, 0x01,       //   Report Size (1)
+    0x81, 0x02,       //   Input (Data, Variable, Absolute)
+    0x95, 0x01,       //   Report Count (1)
+    0x75, 0x05,       //   Report Size (5)
+    0x81, 0x03,       //   Input (Constant)
+    0x05, 0x01,       //   Usage Page (Generic Desktop)
+    0x09, 0x30,       //   Usage (X)
+    0x09, 0x31,       //   Usage (Y)
+    0x15, 0x81,       //   Logical Minimum (-127)
+    0x25, 0x7F,       //   Logical Maximum (127)
+    0x75, 0x08,       //   Report Size (8),
+    0x95, 0x02,       //   Report Count (2),
+    0x81, 0x06,       //   Input (Data, Variable, Relative)
+    0x09, 0x38,       //   Usage (Wheel)
+    0x95, 0x01,       //   Report Count (1),
+    0x81, 0x06,       //   Input (Data, Variable, Relative)
+    0x05, 0x0C,       //   Usage Page (Consumer)
+    0x0A, 0x38, 0x02, //   Usage (AC Pan)
+    0x95, 0x01,       //   Report Count (1),
+    0x81, 0x06,       //   Input (Data, Variable, Relative)
+    0xC0              // End Collection
 };
 
 // audio controls & system controls
@@ -499,9 +505,13 @@ usb_configured(void)
 //    if (right)   mask |= 2;
 
 uint8_t
-usb_mouse(uint8_t btns, int8_t dx, int8_t dy, int8_t wheel)
+usb_mouse(uint8_t btns, int8_t dx, int8_t dy, bool scroll)
 {
     uint8_t intr_state, timeout;
+    int8_t move_x  = scroll ? 0 : dx;
+    int8_t move_y  = scroll ? 0 : dy;
+    int8_t wheel_v = scroll ? dy : 0;
+    int8_t wheel_h = scroll ? dx : 0;
 
     if (!usb_configuration)
         return 1;
@@ -526,10 +536,10 @@ usb_mouse(uint8_t btns, int8_t dx, int8_t dy, int8_t wheel)
         UENUM = MOUSE_ENDPOINT;
     }
     UEDATX = btns;
-    UEDATX = (uint8_t)dx;
-    UEDATX = (uint8_t)dy;
-    UEDATX = (uint8_t)wheel; // wheel_v
-    // UEDATX = 0; // wheel_h (unused)
+    UEDATX = (uint8_t)move_x;
+    UEDATX = (uint8_t)move_y;
+    UEDATX = (uint8_t)wheel_v;
+    UEDATX = (uint8_t)wheel_h;
     UEINTX = 0x3A;
     SREG   = intr_state;
     return 0;

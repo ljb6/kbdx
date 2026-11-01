@@ -5,7 +5,7 @@ KBDX_SRCDIR=	lib/kbdx
 KBDX_MODDIR=	${CHIBI_MODDIR}/kbdx
 KBDX_SCRIPT=	${ROOTDIR}/kbdx
 
-.PHONY: all deps install install-libs install-script clean
+.PHONY: all deps install install-libs install-script test clean
 all: install
 
 deps:
@@ -35,6 +35,9 @@ install-script:
 	@printf '  INSTALL\t${KBDX_SCRIPT}... '
 	@install -m 755 cli/kbdx.in "${KBDX_SCRIPT}"
 	@printf 'done\n'
+
+test: install
+	KBDX="${KBDX}" sh trackpoint-config-test.sh
 
 clean:
 	@rm -rf "${KBDX_MODDIR}" "${KBDX_SCRIPT}"

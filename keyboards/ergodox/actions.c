@@ -1,8 +1,8 @@
 #include "actions.h"
 
-#include <avr/io.h>
 #include "usb.h"
 
+#include <avr/io.h>
 #include <string.h>
 #include <util/delay.h>
 
@@ -139,6 +139,7 @@ enter_bootloader(void)
     PORTD  = 0;
     PORTE  = 0;
     PORTF  = 0;
+
     *((volatile uint16_t *)0x0800u) = 0x7777u;
     asm volatile("jmp 0x7E00");
 }
@@ -153,27 +154,16 @@ action_mouse_button(struct binder *bnd, bool press, action_arg arg)
     } else {
         mouse_buttons_keys &= (uint8_t)~mask;
     }
-    usb_mouse(action_mouse_buttons_current(), 0, 0, 0);
+    usb_mouse(action_mouse_buttons_current(), 0, 0, false);
 }
 
 void
-action_mouse_more_smooth(struct binder *bnd, bool press, action_arg arg)
+action_mouse_scroll(struct binder *bnd, bool press, action_arg arg)
 {
     (void)bnd;
     (void)arg;
-    if (!press)
-        return;
-    ps2mouse_smooth(&g_ps2mouse, 1);
-}
-
-void
-action_mouse_less_smooth(struct binder *bnd, bool press, action_arg arg)
-{
-    (void)bnd;
-    (void)arg;
-    if (!press)
-        return;
-    ps2mouse_smooth(&g_ps2mouse, -1);
+    trackpoint_scroll(&g_trackpoint, press);
+    usb_mouse(action_mouse_buttons_current(), 0, 0, true);
 }
 
 void
@@ -183,7 +173,7 @@ action_mouse_reset(struct binder *bnd, bool press, action_arg arg)
     (void)arg;
     if (!press)
         return;
-    ps2mouse_reset(&g_ps2mouse);
+    trackpoint_reset(&g_trackpoint);
     reset_mouse_transport();
     usb_mouse(action_mouse_buttons_current(), 0, 0, 0);
 }
@@ -244,7 +234,7 @@ apply_intent(struct binder *bnd, const struct intent *in)
 {
     if (!in)
         return false;
-    bool down = in->down;
+    bool down    = in->down;
     bool changed = false;
 
     /* WASD-to-mouse hack: pressing WASD nudges the mouse while still acting as
@@ -275,12 +265,12 @@ apply_intent(struct binder *bnd, const struct intent *in)
     if (in->kind == INTENT_KIND_MOD) {
         uint8_t m = in->v.mods;
         if (down) {
-            uint8_t next = (uint8_t)(keyboard_modifier_keys | m);
-            changed = next != keyboard_modifier_keys;
+            uint8_t next           = (uint8_t)(keyboard_modifier_keys | m);
+            changed                = next != keyboard_modifier_keys;
             keyboard_modifier_keys = next;
         } else {
             uint8_t next = (uint8_t)(keyboard_modifier_keys & (uint8_t)~m);
-            changed = next != keyboard_modifier_keys;
+            changed      = next != keyboard_modifier_keys;
             keyboard_modifier_keys = next;
         }
         return changed;
@@ -295,7 +285,7 @@ apply_intent(struct binder *bnd, const struct intent *in)
             for (uint8_t i = 0; i < 6; ++i) {
                 if (keyboard_keys[i] == 0) {
                     keyboard_keys[i] = key;
-                    changed = true;
+                    changed          = true;
                     break;
                 }
             }
@@ -303,14 +293,14 @@ apply_intent(struct binder *bnd, const struct intent *in)
             for (uint8_t i = 0; i < 6; ++i) {
                 if (keyboard_keys[i] == key) {
                     keyboard_keys[i] = 0;
-                    changed = true;
+                    changed          = true;
                 }
             }
         }
         return changed;
     }
     if (in->kind == INTENT_KIND_ACTION && in->v.action.fn) {
-        in->v.action.fn(bnd, press, in->v.action.arg);
+        in->v.action.fn(bnd, down, in->v.action.arg);
     }
     return changed;
 }

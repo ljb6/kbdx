@@ -1,17 +1,17 @@
 #include "actions.h"
 #include "binder.h"
 #include "clock.h"
-#include "keyboard.h"
-#include "info.h"
 #include "edge.h"
+#include "info.h"
+#include "keyboard.h"
 #include "led.h"
 #include "left_hand.h"
 #include "matrix.h"
-#include "ps2mouse.h"
 #include "ps2.h"
 #include "rbuf.h"
 #include "right_hand.h"
 #include "stats.h"
+#include "trackpoint.h"
 #include "usb.h"
 #include "version.h"
 
@@ -73,16 +73,11 @@ firmware_panic(const char *msg)
 void
 print_firmware_config(void)
 {
-    struct ps2mouse_config mouse_cfg;
-
     printf_P(PSTR("config: cpu=%lu rows=%u cols=%u\n"), (unsigned long)F_CPU,
              (unsigned)KB_ROWS, (unsigned)KB_COLS);
     left_hand_print_config();
     right_hand_print_config();
-    ps2mouse_config(&g_ps2mouse, &mouse_cfg);
-    printf_P(PSTR("mouse: ps2 smoothing=%u deadzone=%d keep=%u out_div=%u\n"),
-             (unsigned)mouse_cfg.smooth_level, (int)mouse_cfg.deadzone,
-             (unsigned)mouse_cfg.keep, (unsigned)mouse_cfg.out_div);
+    printf_P(PSTR("trackpoint: ps2 enabled\n"));
 }
 
 void
@@ -100,10 +95,10 @@ struct fixed_cstate {
 };
 
 /* Firmware state preallocated in .bss reduces stack pressure. Use
- * `make -C keyboards/ergodox size` to inspect the section table and track the
- * resulting RAM footprint. */
-static byte_rbuf g_ps2buf;
-static uint8_t g_ps2buf_storage[8];
+ * `make -C keyboards/ergodox size` to inspect the section table and track
+ * the resulting RAM footprint. */
+static struct rbuf g_ps2buf;
+static struct ps2_byte g_ps2buf_storage[16];
 static edge_rbuf g_edgebuf;
 static intent_rbuf g_intbuf;
 static struct binder g_bnd;
@@ -151,20 +146,20 @@ main(void)
     _delay_ms(500);
     print_firmware_version();
 
-    (void)rbuf_init(&g_ps2buf, g_ps2buf_storage, sizeof(g_ps2buf_storage), 1);
+    (void)rbuf_init(&g_ps2buf, g_ps2buf_storage, 16, sizeof(struct ps2_byte));
     edge_rbuf_init(&g_edgebuf);
     intent_rbuf_init(&g_intbuf);
     binder_reset(&g_bnd);
     (void)matrix_init(&g_matrix, g_matrix_debs, KB_COLS);
 
     ps2_init(&g_ps2buf);
-    ps2mouse_init(&g_ps2mouse);
-    ps2mouse_reset(&g_ps2mouse);
+    trackpoint_init(&g_trackpoint);
+    trackpoint_reset(&g_trackpoint);
     reset_mouse_transport();
 
-    ticks last_stats     = 0;
-    uint16_t scan_count  = 0;
-    uint16_t ps2_packets = 0;
+    ticks last_stats         = 0;
+    uint16_t scan_count      = 0;
+    uint16_t ps2_packets     = 0;
     uint16_t ps2_bad_packets = 0;
 
     for (;;) {
@@ -205,39 +200,46 @@ main(void)
 
         /* STEP 5. PS/2 feed (e.g., trackpoint) */
         while (ps2_ready()) {
-            uint8_t b = ps2_read();
-            switch (ps2mouse_feed(&g_ps2mouse, b)) {
-                case PS2MOUSE_MORE:
+            uint16_t received_ms;
+            uint8_t b = ps2_read(&received_ms);
+            switch (trackpoint_ps2feed(&g_trackpoint, b)) {
+                case TRACKPOINT_PS2_MORE:
                     break;
-                case PS2MOUSE_REPORT: {
+                case TRACKPOINT_PS2_REPORT: {
                     ++ps2_packets;
-                    struct ps2mouse_report report;
-                    ps2mouse_report(&g_ps2mouse, &report);
+                    struct trackpoint_report report;
+                    trackpoint_report_at(&g_trackpoint, received_ms, &report);
                     if (report.scroll) {
-                        usb_mouse(action_mouse_buttons_current(), 0, 0,
-                                  report.y);
+                        usb_mouse(action_mouse_buttons_current(), report.x,
+                                  report.y, true);
                     } else {
                         usb_mouse(action_mouse_buttons_current(), report.x,
-                                  report.y, 0);
+                                  report.y, false);
                     }
+                    while (trackpoint_drain(&g_trackpoint, &report))
+                        usb_mouse(action_mouse_buttons_current(), report.x, report.y, report.scroll);
                     break;
                 }
-                case PS2MOUSE_BAD_PACKET:
+                case TRACKPOINT_PS2_BAD_PACKET:
                     ++ps2_bad_packets;
                     usb_mouse(action_mouse_buttons_current(), 0, 0, 0);
                     break;
             }
         }
 
+        trackpoint_expire(&g_trackpoint);
+
         /* STEP 6. display stats and goto (1) */
         if ((now - last_stats) >= clock_ticks_per_second()) {
             uint16_t heap       = stats_heap_used_bytes();
             uint16_t stack_free = stats_stack_free_bytes();
-            printf("stats: heap=%uB stack_free=%uB scans=%u ps2_packets=%u ps2_bad=%u\r\n",
-                   heap, stack_free, scan_count, ps2_packets, ps2_bad_packets);
-            last_stats = now;
-            scan_count = 0;
-            ps2_packets = 0;
+            printf(
+                "stats: heap=%uB stack_free=%uB scans=%u ps2_packets=%u "
+                "ps2_bad=%u\r\n",
+                heap, stack_free, scan_count, ps2_packets, ps2_bad_packets);
+            last_stats      = now;
+            scan_count      = 0;
+            ps2_packets     = 0;
             ps2_bad_packets = 0;
         }
     }

@@ -14,7 +14,6 @@ BINS.test=		${SRCS.test:.c=}
 
 DEPS.matrix=		rbuf.o edge.o debouncer.o
 DEPS.binder=		rbuf.o edge.o keymap.o
-DEPS.ps2mouse=		ps2dec.o
 
 all: version.h ${BINS.test}
 	@echo ${BINS.test}

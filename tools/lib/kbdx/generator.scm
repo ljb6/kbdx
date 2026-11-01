@@ -8,13 +8,15 @@
      (kbdx-register-keyboard! (list 'keyboard (kbdx-keyboard-form form) ...)))))
 
 (define-syntax kbdx-keyboard-form
-  (syntax-rules (include keymap-c config-h layer)
+  (syntax-rules (include keymap-c config-h layer trackpoint)
     ((_ (include header))
      (list 'include header))
     ((_ (keymap-c path))
      (list 'keymap-c path))
     ((_ (config-h path))
      (list 'config-h path))
+    ((_ (trackpoint form ...))
+     '(trackpoint form ...))
     ((_ (layer name entry ...))
      '(layer name entry ...))
     ((_ (parser name layout))
@@ -39,6 +41,23 @@
   (unless (and (integer? x) (>= x 0))
     (die what ": expected non-negative integer, got: " x))
   x)
+
+(define (ensure-signed-int x what)
+  (unless (integer? x)
+    (die what ": expected integer, got: " x))
+  x)
+
+(define trackpoint-coef-scale 256)
+
+(define (ensure-trackpoint-coef x what)
+  (cond
+    ((and (integer? x) (> x 1) (<= x trackpoint-coef-scale)) x)
+    ((and (rational? x) (>= x 0) (<= x 1))
+     (quotient (+ (* (numerator x) trackpoint-coef-scale)
+                  (quotient (denominator x) 2))
+               (denominator x)))
+    (else
+      (die what ": expected coefficient between 0 and 1, got: " x))))
 
 (define (read-one path)
   (call-with-input-file path
@@ -220,6 +239,148 @@
 
 (define (template-layer-form? x)
   (and (pair? x) (eq? (car x) 'template-layer) (= (length x) 6)))
+
+(define (trackpoint-form? x)
+  (and (pair? x) (eq? (car x) 'trackpoint)))
+
+(define (trackpoint-mode-form? x mode)
+  (and (pair? x) (eq? (car x) mode)))
+
+(define (trackpoint-get-mode form mode)
+  (let loop ((xs (cdr form)) (found #f))
+    (cond
+      ((null? xs) found)
+      ((trackpoint-mode-form? (car xs) mode)
+       (when found
+         (die "duplicate trackpoint " mode " form"))
+       (loop (cdr xs) (car xs)))
+      (else (loop (cdr xs) found)))))
+
+(define (trackpoint-find-field mode-form tag)
+  (and mode-form
+       (let loop ((xs (cdr mode-form)) (found #f))
+         (cond
+           ((null? xs) found)
+           ((and (pair? (car xs)) (eq? (caar xs) tag))
+            (when found
+              (die "duplicate trackpoint field: " tag))
+            (loop (cdr xs) (car xs)))
+           (else (loop (cdr xs) found))))))
+
+(define (trackpoint-field-values mode-form tag count)
+  (let ((field (trackpoint-find-field mode-form tag)))
+    (and field
+         (begin
+           (unless (= (length field) (+ count 1))
+             (die "trackpoint " tag " expects " count " values, got: " field))
+           (cdr field)))))
+
+(define *trackpoint-pointer-defaults*
+  '((quantization-scale 1)
+    (orientation 1 1)
+    (input-damp 5/26)
+    (rise-time-ms 600)
+    (fastest-rise-time-ms 400)))
+
+(define *trackpoint-scroll-defaults*
+  '((quantization-scale 1/32)
+    (orientation -1 1)
+    (input-damp 5/26)
+    (rise-time-ms 600)
+    (fastest-rise-time-ms 400)))
+
+(define (trackpoint-defaults mode)
+  (cond
+    ((eq? mode 'pointer) *trackpoint-pointer-defaults*)
+    ((eq? mode 'scroll) *trackpoint-scroll-defaults*)
+    (else (die "unknown trackpoint mode: " mode))))
+
+(define (trackpoint-default mode tag)
+  (let ((entry (assoc tag (trackpoint-defaults mode))))
+    (unless entry
+      (die "unknown trackpoint field: " tag))
+    (cdr entry)))
+
+(define (trackpoint-values mode-form mode tag count)
+  (let ((values (or (trackpoint-field-values mode-form tag count)
+                    (trackpoint-default mode tag))))
+    (unless (= (length values) count)
+      (die "internal trackpoint default has wrong length for: " tag))
+    values))
+
+(define (trackpoint-emit-macro-line out text)
+  (display text out)
+  (display " \\" out)
+  (newline out))
+
+(define (trackpoint-emit-number-line out lhs value)
+  (display "    ." out)
+  (display lhs out)
+  (display " = " out)
+  (display (number->string value) out)
+  (trackpoint-emit-macro-line out ","))
+
+(define (trackpoint-emit-orientation out values)
+  (display "    .orientation = { .x = " out)
+  (display (number->string
+             (ensure-signed-int (car values) "trackpoint orientation x"))
+           out)
+  (display ", .y = " out)
+  (display (number->string
+             (ensure-signed-int (cadr values) "trackpoint orientation y"))
+           out)
+  (trackpoint-emit-macro-line out " },"))
+
+(define (trackpoint-positive-integer value maximum what)
+  (unless (and (integer? value) (exact? value) (> value 0) (<= value maximum))
+    (die what ": expected positive integer at most " maximum ", got: " value))
+  value)
+
+(define (emit-trackpoint-mode-config out form mode macro)
+  (let* ((mode-form (trackpoint-get-mode form mode))
+         (value (lambda (tag) (car (trackpoint-values mode-form mode tag 1)))))
+    (when mode-form
+      (for-each
+        (lambda (field)
+          (unless (and (pair? field) (assq (car field) (trackpoint-defaults mode)))
+            (die "unknown or obsolete trackpoint field: " field
+                 "; use input-damp, rise-time-ms, fastest-rise-time-ms, orientation, quantization-scale; max-speed is obsolete: the limit is 124 counts/packet")))
+        (cdr mode-form)))
+    (display "#define " out)
+    (display macro out)
+    (trackpoint-emit-macro-line out " {")
+    (trackpoint-emit-number-line out "input_damp"
+      (ensure-trackpoint-coef (value 'input-damp) "trackpoint input-damp"))
+    (let ((rise (trackpoint-positive-integer (value 'rise-time-ms) 5000 "trackpoint rise-time-ms")))
+      (when (< rise 10) (die "trackpoint rise-time-ms: minimum is 10 ms"))
+      (let ((fastest (value 'fastest-rise-time-ms)))
+        (unless (and (integer? fastest) (exact? fastest)
+                     (or (= fastest 0) (<= 10 fastest rise)))
+          (die "trackpoint fastest-rise-time-ms: expected 0 or an integer from 10 to rise-time-ms"))
+        (trackpoint-emit-number-line out "rise_time_ms" rise)
+        (trackpoint-emit-number-line out "fastest_rise_time_ms" fastest)))
+    (let ((orientation (trackpoint-values mode-form mode 'orientation 2)))
+      (unless (and (memv (car orientation) '(-1 1))
+                   (memv (cadr orientation) '(-1 1)))
+        (die "trackpoint orientation values must be -1 or 1"))
+      (trackpoint-emit-orientation out orientation))
+    (trackpoint-emit-number-line out "output_scale"
+      (ensure-trackpoint-coef (value 'quantization-scale) "trackpoint quantization-scale"))
+    (display "}" out)
+    (newline out)))
+
+(define (emit-trackpoint-config out form)
+  (when form
+    (for-each
+      (lambda (mode)
+        (unless (and (pair? mode) (memq (car mode) '(pointer scroll)))
+          (die "unknown trackpoint mode: " mode)))
+      (cdr form))
+    (newline out)
+    (emit-trackpoint-mode-config
+      out form 'pointer "KBDX_TRACKPOINT_POINTER_CONFIG")
+    (emit-trackpoint-mode-config
+      out form 'scroll "KBDX_TRACKPOINT_SCROLL_CONFIG")))
 
 (define (lookup-layer-index layer-map name what)
   (let ((needle (ensure-layer-name name what)))
@@ -754,7 +915,8 @@
     (die "expected top-level (keyboard ...), got: " form))
   (let* ((xs (cdr form))
          (includes '())
-         (layer-forms '()))
+         (layer-forms '())
+         (trackpoint-form #f))
     (for-each
       (lambda (x)
         (cond
@@ -766,6 +928,10 @@
           ((and (pair? x) (memq (car x) '(keymap-c config-h)))
            (unless (and (= (length x) 2) (string? (cadr x)))
              (die (car x) " expects a string path, got: " x)))
+          ((trackpoint-form? x)
+           (when trackpoint-form
+             (die "duplicate trackpoint form"))
+           (set! trackpoint-form x))
           ((layer-form? x) (set! layer-forms (cons x layer-forms)))
           ((template-layer-form? x) (set! layer-forms (cons x layer-forms)))
           ((and (pair? x)
@@ -814,7 +980,8 @@
                     (apply-layer-form! layer-used layer-cells names layer-map lf)))))
         ordered-layer-forms)
 
-      (list layer-count names layer-used layer-cells (reverse includes)))))
+      (list layer-count names layer-used layer-cells (reverse includes)
+            trackpoint-form))))
 
 (define (emit-keymap-c out names layer-used layer-cells includes)
   (display "/* Generated by tools/cli/kbdx.scm */\n" out)
@@ -856,11 +1023,12 @@
         (loop-layer (+ l 1)))))
   (display "};\n" out))
 
-(define (emit-config-h out layer-count cols rows)
+(define (emit-config-h out layer-count cols rows trackpoint-form)
   (display "#pragma once\n\n" out)
   (display "#define KEYMAP_LAYERS " out) (display (number->string layer-count) out) (newline out)
   (display "#define KB_COLS " out) (display (number->string cols) out) (newline out)
-  (display "#define KB_ROWS " out) (display (number->string rows) out) (newline out))
+  (display "#define KB_ROWS " out) (display (number->string rows) out) (newline out)
+  (emit-trackpoint-config out trackpoint-form))
 
 (define (load-keyboard-definition path)
   (set! *kbdx-keyboard-definition* #f)
@@ -877,6 +1045,7 @@
          (layer-used (caddr parsed))
          (layer-cells (cadddr parsed))
          (includes (car (cddddr parsed)))
+         (trackpoint-form (cadr (cddddr parsed)))
          (max-col 0)
          (max-row 0))
     (let* ((layers (vector-length layer-used))
@@ -893,6 +1062,9 @@
                     (set! max-row (max max-row row))))
                 (loop-i (+ i 1)))))
           (loop-l (+ l 1)))))
+    ;; Reject invalid settings before replacing generated files.
+    (when trackpoint-form
+      (emit-trackpoint-config (open-output-string) trackpoint-form))
     (when output
       (write-file output
                   (lambda (out)
@@ -900,7 +1072,8 @@
     (when output-config
       (write-file output-config
                   (lambda (out)
-                    (emit-config-h out layer-count (+ max-col 1) (+ max-row 1)))))))
+                    (emit-config-h out layer-count (+ max-col 1) (+ max-row 1)
+                                   trackpoint-form))))))
 
 (define (format-template-layer-form lf)
   (let* ((name (cadr lf))
