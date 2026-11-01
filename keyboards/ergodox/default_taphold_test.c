@@ -79,6 +79,42 @@ test_default_home_row_tap(void)
     assert(intent_rbuf_empty(&intents));
 }
 
+static void
+test_default_home_row_four_taps_same_frame(void)
+{
+    struct binder bnd;
+    edge_rbuf edges;
+    intent_rbuf intents;
+    const uint8_t keys[] = {KEY_A, KEY_S, KEY_D, KEY_F};
+
+    binder_reset(&bnd);
+    edge_rbuf_init(&edges);
+    intent_rbuf_init(&intents);
+
+    test_set_millis(10);
+    for (uint8_t col = 1; col <= 4; ++col)
+        push_edge(&edges, col, 2, true);
+    binder_update(&bnd, &edges, &intents);
+    assert(edge_rbuf_empty(&edges));
+    assert(intent_rbuf_empty(&intents));
+
+    /* All four releases belong to one frame, before composition grace. */
+    test_set_millis(50);
+    for (uint8_t col = 1; col <= 4; ++col)
+        push_edge(&edges, col, 2, false);
+    binder_update(&bnd, &edges, &intents);
+    assert(edge_rbuf_empty(&edges));
+
+    for (uint8_t i = 0; i < sizeof(keys) / sizeof(keys[0]); ++i) {
+        expect_key(&intents, true, keys[i]);
+        expect_key(&intents, false, keys[i]);
+    }
+    assert(intent_rbuf_empty(&intents));
+
+    test_set_millis(300);
+    binder_update(&bnd, &edges, &intents);
+    assert(intent_rbuf_empty(&intents));
+}
 
 static void
 test_default_home_row_hold_timeout(void)
@@ -485,6 +521,7 @@ int
 main(void)
 {
     test_default_home_row_tap();
+    test_default_home_row_four_taps_same_frame();
     test_default_home_row_hold_timeout();
     test_default_home_row_tap_precedes_next_key();
     test_default_home_row_release_before_next_key();

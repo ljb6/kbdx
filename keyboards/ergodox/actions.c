@@ -1,6 +1,7 @@
 #include "actions.h"
 
 #include "usb.h"
+#include "error.h"
 
 #include <avr/io.h>
 #include <string.h>
@@ -25,13 +26,26 @@ action_mouse_buttons_current(void)
 static void
 send_keyboard_report(void)
 {
-    (void)usb_keyboard_send();
+    if (usb_keyboard_send() != 0)
+        kbdx_error_record(KBDX_ERROR_USB_SEND);
 }
 
 void
 action_mouse_send(int8_t dx, int8_t dy, bool scroll)
 {
-    (void)usb_mouse(action_mouse_buttons_current(), dx, dy, scroll);
+    if (usb_mouse(action_mouse_buttons_current(), dx, dy, scroll) != 0)
+        kbdx_error_record(KBDX_ERROR_USB_SEND);
+}
+
+void
+action_release_all(void)
+{
+    mouse_buttons_keys = 0;
+    memset(modifier_counts, 0, sizeof(modifier_counts));
+    keyboard_modifier_keys = 0;
+    memset(keyboard_keys, 0, sizeof(keyboard_keys));
+    send_keyboard_report();
+    action_mouse_send(0, 0, false);
 }
 
 static void

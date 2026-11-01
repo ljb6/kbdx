@@ -12,8 +12,22 @@ SRCS.test!=		ls *_test.c
 BINS.test=		${SRCS.test:S/.c//}
 BINS.test=		${SRCS.test:.c=}
 
-DEPS.matrix=		rbuf.o edge.o debouncer.o
-DEPS.binder=		rbuf.o edge.o keymap.o now.o
+DEPS.matrix=		rbuf.o edge.o debouncer.o error.o
+DEPS.binder=		rbuf.o edge.o keymap.o now.o error.o
+DEPS.trackpoint=		isqrt.o ps2dec.o now.o error.o
+
+# These tests must relink when a runtime object changes.
+binder_test: binder_test.o binder.o ${DEPS.binder}
+matrix_test: matrix_test.o matrix.o ${DEPS.matrix}
+error_test: error_test.o error.o
+isqrt_test: isqrt_test.o isqrt.o
+
+# Relink tests when the runtime changes, even if the test source is unchanged.
+trackpoint_test: trackpoint_test.o trackpoint.o ${DEPS.trackpoint}
+trackpoint_timing_test: trackpoint_timing_test.o trackpoint.o ${DEPS.trackpoint}
+	@printf '    BUILD\t$@... '
+	$Q${CC} ${LDFLAGS} -o $@ trackpoint_timing_test.o trackpoint.o ${DEPS.trackpoint} -lm
+	@printf 'done\n'
 
 all: version.h ${BINS.test}
 	@echo ${BINS.test}
@@ -37,11 +51,3 @@ version.h: version.h.in ../.versionize.sh
 format:
 	@find . -name '*.h' -exec clang-format -i --style=file {} +
 	@find . -name '*.c' -exec clang-format -i --style=file {} +
-
-# Relink the arithmetic test whenever its implementation changes.
-isqrt_test: isqrt_test.o isqrt.o
-
-DEPS.trackpoint= isqrt.o ps2dec.o now.o
-trackpoint_test: trackpoint_test.o trackpoint.o ${DEPS.trackpoint}
-trackpoint_timing_test: trackpoint_timing_test.o trackpoint.o ${DEPS.trackpoint}
-	${CC} ${LDFLAGS} -o $@ trackpoint_timing_test.o trackpoint.o ${DEPS.trackpoint} -lm

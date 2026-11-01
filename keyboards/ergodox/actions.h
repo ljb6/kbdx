@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 uint8_t action_mouse_buttons_current(void);
+void action_release_all(void);
 void action_mouse_send(int8_t dx, int8_t dy, bool scroll);
 void print_firmware_config(void);
 extern void action_mouse_button(struct binder *bnd, bool press, action_arg);

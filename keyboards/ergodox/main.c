@@ -2,6 +2,7 @@
 #include "binder.h"
 #include "clock.h"
 #include "edge.h"
+#include "error.h"
 #include "info.h"
 #include "keyboard.h"
 #include "led.h"
@@ -42,24 +43,18 @@ print_firmware_version(void)
     printf_P(PSTR(NAME_VERSION "\n"));
 }
 
-static void
-print_panic_msg_P(const char *msg)
+void
+kbdx_error_release_outputs(void)
 {
-    printf_P(PSTR("panic: "));
-    if (msg) {
-        char c;
-        while ((c = (char)pgm_read_byte(msg++)) != '\0')
-            putchar(c);
-    } else {
-        printf_P(PSTR("unknown"));
-    }
-    printf_P(PSTR("\r\n"));
+    /* Keep USB and the clock running, but stop receiving new mouse input. */
+    UCSR1B = 0;
+    action_release_all();
 }
 
-void
-firmware_panic(const char *msg)
+_Noreturn void
+kbdx_error_halt(void)
 {
-    print_panic_msg_P(msg);
+    usb_debug_flush_output();
     for (;;) {
         led_on(LED1 | LED3);
         led_off(LED2);
@@ -129,28 +124,34 @@ main(void)
         ;
     /* configure printf to use USB debug channel */
     fdevopen(&usb_putchar, NULL);
+    kbdx_error_reset();
 
     /* configure hardware matrix scanner */
-    (void)left_hand_init();
+    if (left_hand_init() != 0)
+        kbdx_error_record(KBDX_ERROR_LEFT_HAND_INIT);
     right_hand_init();
+    kbdx_error_service();
 
     /* Wait for 2 secods util the USB hub in the between the teensy
      * and the track point */
     led_on(LED1);
-    _delay_ms(500);
+    _delay_ms(50);
     led_on(LED2);
-    _delay_ms(500);
+    _delay_ms(50);
     led_on(LED3);
-    _delay_ms(500);
+    _delay_ms(50);
     led_off(LED1 | LED2);
-    _delay_ms(500);
     print_firmware_version();
 
-    (void)rbuf_init(&g_ps2buf, g_ps2buf_storage, 16, sizeof(struct ps2_byte));
-    edge_rbuf_init(&g_edgebuf);
-    intent_rbuf_init(&g_intbuf);
+    if (!rbuf_init(&g_ps2buf, g_ps2buf_storage,
+                   sizeof(g_ps2buf_storage) / sizeof(g_ps2buf_storage[0]),
+                   sizeof(struct ps2_byte)) ||
+        !edge_rbuf_init(&g_edgebuf) || !intent_rbuf_init(&g_intbuf))
+        kbdx_error_record(KBDX_ERROR_BUFFER_INIT);
     binder_reset(&g_bnd);
-    (void)matrix_init(&g_matrix, g_matrix_debs, KB_COLS);
+    if (!matrix_init(&g_matrix, g_matrix_debs, KB_COLS))
+        kbdx_error_record(KBDX_ERROR_MATRIX_INIT);
+    kbdx_error_service();
 
     ps2_init(&g_ps2buf);
     trackpoint_init(&g_trackpoint);
@@ -182,11 +183,18 @@ main(void)
         /* STEP 3. update binder with new debounced events */
         binder_update(&g_bnd, &g_edgebuf, &g_intbuf);
 
+        /* Report only after frame analysis; fatal loss blocks application. */
+        kbdx_error_service();
+
         /* STEP 4. process intents from binder */
         apply_intents(&g_bnd, &g_intbuf);
 
         /* STEP 5. PS/2 feed (e.g., trackpoint) */
         while (ps2_ready()) {
+            if (ps2_recover()) {
+                trackpoint_resync(&g_trackpoint);
+                continue;
+            }
             uint16_t received_ms;
             uint8_t b = ps2_read(&received_ms);
             switch (trackpoint_ps2feed(&g_trackpoint, b)) {
@@ -196,25 +204,21 @@ main(void)
                     ++ps2_packets;
                     struct trackpoint_report report;
                     trackpoint_report_at(&g_trackpoint, received_ms, &report);
-                    if (report.scroll) {
-                        usb_mouse(action_mouse_buttons_current(), report.x,
-                                  report.y, true);
-                    } else {
-                        usb_mouse(action_mouse_buttons_current(), report.x,
-                                  report.y, false);
+                    action_mouse_send(report.x, report.y, report.scroll);
+                    while (trackpoint_drain(&g_trackpoint, &report)) {
+                        action_mouse_send(report.x, report.y, report.scroll);
                     }
-                    while (trackpoint_drain(&g_trackpoint, &report))
-                        usb_mouse(action_mouse_buttons_current(), report.x, report.y, report.scroll);
                     break;
                 }
                 case TRACKPOINT_PS2_BAD_PACKET:
                     ++ps2_bad_packets;
-                    usb_mouse(action_mouse_buttons_current(), 0, 0, 0);
+                    action_mouse_send(0, 0, 0);
                     break;
             }
         }
 
         trackpoint_expire(&g_trackpoint);
+        kbdx_error_service();
 
         /* STEP 6. display stats and goto (1) */
         if ((now - last_stats) >= clock_ticks_per_second()) {

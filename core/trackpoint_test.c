@@ -1,3 +1,4 @@
+#include "error.h"
 #include "now.h"
 #include "trackpoint.h"
 
@@ -94,9 +95,12 @@ test_transport_resync_preserves_scroll(void)
     assert(trackpoint_ps2feed(&m, 0) == TRACKPOINT_PS2_REPORT);
     trackpoint_report_at(&m, 100, &r);
     assert(r.scroll && r.x == 0 && r.y == 0);
+
+    kbdx_error_reset();
     assert(trackpoint_ps2feed(&m, 0xc8) == TRACKPOINT_PS2_MORE);
     assert(trackpoint_ps2feed(&m, 0) == TRACKPOINT_PS2_MORE);
     assert(trackpoint_ps2feed(&m, 0) == TRACKPOINT_PS2_BAD_PACKET);
+    assert(kbdx_error_count(KBDX_ERROR_PS2_PACKET) == 1);
 }
 
 static void

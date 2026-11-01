@@ -1,11 +1,13 @@
 #include "ps2.h"
 #include "now.h"
+#include "error.h"
 
 #include <avr/interrupt.h>
 #include <avr/io.h>
 #include <util/delay.h>
 
 static struct rbuf *g_rbuf;
+static volatile bool g_lost_bytes;
 
 static void
 usart1_power_on(void)
@@ -35,6 +37,7 @@ void
 ps2_init(struct rbuf *rb)
 {
     g_rbuf = rb;
+    g_lost_bytes = false;
     if (g_rbuf)
         rbuf_clear(g_rbuf);
 
@@ -53,6 +56,7 @@ ps2_reset(void)
 {
     cli();
     UCSR1B = 0;
+    g_lost_bytes = false;
     DDRD &= (uint8_t)~(_BV(2) | _BV(5));
     PORTD &= (uint8_t)~(_BV(2) | _BV(5));
     if (g_rbuf)
@@ -71,7 +75,21 @@ ps2_reset(void)
 bool
 ps2_ready(void)
 {
-    return g_rbuf && !rbuf_empty(g_rbuf);
+    return g_rbuf && (g_lost_bytes || !rbuf_empty(g_rbuf));
+}
+
+bool
+ps2_recover(void)
+{
+    uint8_t saved = SREG;
+    cli();
+    bool lost = g_lost_bytes;
+    if (lost) {
+        rbuf_clear(g_rbuf);
+        g_lost_bytes = false;
+    }
+    SREG = saved;
+    return lost;
 }
 
 uint8_t
@@ -88,8 +106,14 @@ ISR(USART1_RX_vect)
     /* Drop bytes with framing/parity errors; read clears the interrupt. */
     uint8_t status = UCSR1A & (_BV(FE1) | _BV(DOR1) | _BV(UPE1));
     uint8_t byte   = UDR1;
-    if (status == 0 && g_rbuf) {
+    if (status != 0) {
+        kbdx_error_record(KBDX_ERROR_PS2_TRANSPORT);
+        g_lost_bytes = true;
+    } else if (g_rbuf && !g_lost_bytes) {
         struct ps2_byte received = {millis(), byte};
-        (void)rbuf_push(g_rbuf, &received);
+        if (!rbuf_push(g_rbuf, &received)) {
+            kbdx_error_record(KBDX_ERROR_PS2_OVERFLOW);
+            g_lost_bytes = true;
+        }
     }
 }

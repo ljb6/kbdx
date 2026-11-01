@@ -1,5 +1,6 @@
 #include "edge.h"
 #include "matrix.h"
+#include "error.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -49,7 +50,8 @@ emit_events(edge_rbuf *out, uint8_t col, uint8_t bits, bool press, size_t idx)
         if ((bits & mask) != 0) {
             edge edge_event = make_edge(col, row, press);
             if (out) {
-                edge_rbuf_push(out, &edge_event);
+                if (!edge_rbuf_push(out, &edge_event))
+                    kbdx_error_record(KBDX_ERROR_EDGE_OVERFLOW);
             }
             idx++;
         }

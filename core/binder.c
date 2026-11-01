@@ -6,6 +6,7 @@
 #include "pk.h"
 #include "log.h"
 #include "now.h"
+#include "error.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -114,7 +115,8 @@ push_intent(intent_rbuf *out, bool press, const struct binding *b)
         default:
             return; /* internal/none must not leave binder */
     }
-    (void)intent_rbuf_push(out, &in);
+    if (!intent_rbuf_push(out, &in))
+        kbdx_error_record(KBDX_ERROR_INTENT_OVERFLOW);
 }
 
 static bool

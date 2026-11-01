@@ -4,6 +4,7 @@
 #include "keymap.h"
 #include "log.h"
 #include "now.h"
+#include "error.h"
 
 #include <assert.h>
 #include <stdbool.h>
@@ -1044,6 +1045,29 @@ test_tap_hold_hold_action(void)
         test_##F();                                                            \
     } while (0)
 
+static void
+test_intent_overflow_is_recorded(void)
+{
+    struct binder bnd;
+    edge_rbuf edges;
+    intent_rbuf *out = intent_rbuf_make(2);
+    assert(out);
+    binder_reset(&bnd);
+    edge_rbuf_init(&edges);
+    kbdx_error_reset();
+
+    test_set_millis(10);
+    push_edge(&edges, edgev(4, 0, true));
+    binder_update(&bnd, &edges, out);
+    assert(intent_rbuf_empty(out));
+    test_set_millis(20);
+    push_edge(&edges, edgev(4, 0, false));
+    binder_update(&bnd, &edges, out);
+    assert(kbdx_error_count(KBDX_ERROR_INTENT_OVERFLOW) == 1);
+    assert(kbdx_error_is_fatal(KBDX_ERROR_INTENT_OVERFLOW));
+    assert(edge_rbuf_empty(&edges));
+    intent_rbuf_free(out);
+}
 
 int
 main(void)
@@ -1071,6 +1095,7 @@ main(void)
     TEST(layer_tap_interrupted_taps_before_next_key);
     TEST(tap_hold_tap_action);
     TEST(tap_hold_hold_action);
+    TEST(intent_overflow_is_recorded);
     puts("OK");
     return 0;
 }

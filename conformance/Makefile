@@ -12,6 +12,7 @@ DEPS.binder_ffi+=	${COREDIR}/matrix.o
 DEPS.binder_ffi+=	${COREDIR}/now.o
 DEPS.binder_ffi+=	${COREDIR}/ps2dec.o
 DEPS.binder_ffi+=	${COREDIR}/rbuf.o
+DEPS.binder_ffi+=	${COREDIR}/error.o
 
 binder_ffi.${SOEXT}: ${DEPS.binder_ffi}
 

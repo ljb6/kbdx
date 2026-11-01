@@ -38,6 +38,7 @@ install-script:
 
 test: install
 	KBDX="${KBDX}" sh trackpoint-config-test.sh
+	sh transport-test.sh
 
 clean:
 	@rm -rf "${KBDX_MODDIR}" "${KBDX_SCRIPT}"

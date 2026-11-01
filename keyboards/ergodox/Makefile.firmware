@@ -35,6 +35,7 @@ SRCS+=		${ROOTDIR}/core/keycodes.c
 SRCS+=		${ROOTDIR}/core/matrix.c
 SRCS+=		${ROOTDIR}/core/ps2dec.c
 SRCS+=		${ROOTDIR}/core/binder.c
+SRCS+=		${ROOTDIR}/core/error.c
 SRCS+=		${ROOTDIR}/deps/pjrc/usb.c
 
 all: build

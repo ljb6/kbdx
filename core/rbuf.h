@@ -42,9 +42,9 @@ bool rbuf_pop(struct rbuf *rb, void *out);         /* returns false if empty */
     {                                                                          \
         rbuf_free(&x->rb);                                                     \
     }                                                                          \
-    static inline void name##_init(struct name *x)                             \
+    static inline bool name##_init(struct name *x)                             \
     {                                                                          \
-        (void)rbuf_init(&x->rb, x->buf, (uint8_t)(CAP), (uint8_t)sizeof(T));   \
+        return rbuf_init(&x->rb, x->buf, (uint8_t)(CAP), (uint8_t)sizeof(T));   \
     }                                                                          \
     static inline bool name##_push(struct name *x, const T *v)                 \
     {                                                                          \

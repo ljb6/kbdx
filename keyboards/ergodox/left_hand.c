@@ -2,6 +2,7 @@
 #include "matrix.h"
 #include "mcp23018.h"
 #include "twi.h"
+#include "error.h"
 
 #include <avr/pgmspace.h>
 #include <stdbool.h>
@@ -52,8 +53,10 @@ left_hand_read_col(uint8_t col)
     uint8_t data = 0xFF;
     if (!g_left_ready || col >= LEFT_MATRIX_COLS)
         return 0xFF;
-    if (mcp23018_matrix_read_column(col, &data) != 0)
+    if (mcp23018_matrix_read_column(col, &data) != 0) {
+        kbdx_error_record(KBDX_ERROR_LEFT_HAND_IO);
         return 0xFF;
+    }
     return data;
 }
 

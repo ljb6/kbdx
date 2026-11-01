@@ -1,4 +1,6 @@
 #include "twi.h"
+#include "error.h"
+#include "now.h"
 
 #include <avr/io.h>
 #include <stdbool.h>
@@ -26,8 +28,13 @@ twi_wait_status(void)
 {
     /* This driver is intentionally synchronous: every public operation waits
      * until the controller reports completion and then inspects TW_STATUS. */
-    while ((TWCR & _BV(TWINT)) == 0)
-        ;
+    uint16_t started = millis();
+    while ((TWCR & _BV(TWINT)) == 0) {
+        if ((uint16_t)(millis() - started) >= 10) {
+            kbdx_error_record(KBDX_ERROR_TWI_TIMEOUT);
+            return 0xFFu;
+        }
+    }
     return TW_STATUS;
 }
 
@@ -146,8 +153,14 @@ twi_stop(void)
     /* STOP is fire-and-wait here so callers can treat transaction lifetime as
      * fully synchronous and immediately begin a fresh transfer afterwards. */
     TWCR = _BV(TWINT) | _BV(TWEN) | _BV(TWSTO);
-    while ((TWCR & _BV(TWSTO)) != 0)
-        ;
+    uint16_t started = millis();
+    while ((TWCR & _BV(TWSTO)) != 0) {
+        if ((uint16_t)(millis() - started) >= 10) {
+            TWCR = 0;
+            kbdx_error_record(KBDX_ERROR_TWI_TIMEOUT);
+            return;
+        }
+    }
 }
 
 uint8_t

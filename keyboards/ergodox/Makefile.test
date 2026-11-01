@@ -13,6 +13,7 @@ SRCS.test=		$(wildcard *_test.c)
 SRCS.test!=		find . -maxdepth 1 -name '*_test.c' -exec basename {} \;
 BINS.test=		${SRCS.test:S/.c//}
 BINS.test=		${SRCS.test:.c=}
+BINS.test+=		release_outputs_test
 
 SCMS.test=		$(wildcard *_test.scm)
 SCMS.test!=		ls *_test.scm
@@ -23,11 +24,14 @@ LOGS.test=		${SCMS.test:.scm=.log}
 
 DEPS.mcp23018_ffi=	mcp23018.o twi_mock.o
 HDRS.mcp23018_ffi=	twi_mock.h
-DEPS.left_hand_ffi=	left_hand.o twi_mock.o mcp23018.o
+DEPS.left_hand_ffi=	left_hand.o twi_mock.o mcp23018.o ${COREDIR}/error.o
 HDRS.left_hand_ffi=	twi_mock.h mcp23018.h
+DEPS.default_taphold=	keyboard.o
+DEPS.default_taphold+=	${COREDIR}/rbuf.o ${COREDIR}/edge.o
+DEPS.default_taphold+=	${COREDIR}/binder.o ${COREDIR}/now.o ${COREDIR}/error.o
 DEPS.actions_ffi=	actions.o actions_test_storage.o
 DEPS.actions_ffi+=	usb_mock.o info_mock.o trackpoint_mock.o
-DEPS.actions_ffi+=	${COREDIR}/rbuf.o
+DEPS.actions_ffi+=	${COREDIR}/rbuf.o ${COREDIR}/error.o
 HDRS.actions_ffi=	mock/include/usb.h
 HDRS.actions_ffi+=	${COREDIR}/intent.h
 HDRS.actions_ffi+=	${COREDIR}/keycodes.h
@@ -56,6 +60,12 @@ usb_mock.o: usb_mock.c
 info_mock.o: info_mock.c
 trackpoint_mock.o: trackpoint_mock.c
 
+release_outputs_test.o: ../release_outputs_test.c
+	${CC} ${CFLAGS.objs} ${CFLAGS.ffi} ${CFLAGS} -c -o $@ $<
+
+release_outputs_test: release_outputs_test.o actions.o ${COREDIR}/rbuf.o ${COREDIR}/error.o
+	${CC} ${LDFLAGS} -o $@ release_outputs_test.o actions.o ${COREDIR}/rbuf.o ${COREDIR}/error.o
+
 # Relink native bindings before using cached Scheme test results.
 actions_ffi.${SOEXT}: ${DEPS.actions_ffi}
 left_hand_ffi.${SOEXT}: ${DEPS.left_hand_ffi}
@@ -63,8 +73,6 @@ left_hand_ffi.${SOEXT}: ${DEPS.left_hand_ffi}
 all: test
 
 keyboard.o: keyboard.c
-
-DEPS.default_taphold= keyboard.o ${COREDIR}/rbuf.o ${COREDIR}/edge.o ${COREDIR}/binder.o ${COREDIR}/now.o
 default_taphold_test.o: keyboard.h
 default_taphold_test: default_taphold_test.o ${DEPS.default_taphold}
 

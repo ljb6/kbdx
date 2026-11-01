@@ -1,6 +1,7 @@
 #include "trackpoint.h"
 
 #include "config.h"
+#include "error.h"
 #include "isqrt.h"
 #include "now.h"
 
@@ -303,6 +304,7 @@ trackpoint_ps2feed(struct trackpoint *m, uint8_t byte)
     if (result == PS2DEC_MORE)
         return TRACKPOINT_PS2_MORE;
     if (result == PS2DEC_BAD_PACKET || (ps2dec_hdr(&m->dec) & 0xc0u)) {
+        kbdx_error_record(KBDX_ERROR_PS2_PACKET);
         clear_motion(m);
         m->pending_report = false;
         return TRACKPOINT_PS2_BAD_PACKET;

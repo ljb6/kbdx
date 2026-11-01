@@ -61,7 +61,7 @@ profile() {
         -I "$root/core" -include "$work/keyboard.h" \
         "$root/tools/tests/trackpoint-profile.c" "$root/core/trackpoint.c" \
         "$root/core/isqrt.c" \
-        "$root/core/ps2dec.c" "$root/core/now.c" \
+        "$root/core/ps2dec.c" "$root/core/now.c" "$root/core/error.c" \
         -o "$work/profile"
     "$work/profile"
 }
