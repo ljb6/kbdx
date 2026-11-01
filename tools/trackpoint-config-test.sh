@@ -84,7 +84,7 @@ generate '(pointer (input-damp 1)) (scroll (input-damp 1))'
 profile 256 8
 
 # Generate board profiles in isolation; leave working-tree outputs untouched.
-for board in ergodox; do
+for board in minidox ergodox; do
     mkdir "$work/$board"
     cp "$root/keyboards/$board/layout.scm" "$root/keyboards/$board/aliases.scm" "$work/$board/"
     if [ "$board" = minidox ]; then

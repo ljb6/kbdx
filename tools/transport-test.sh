@@ -6,7 +6,7 @@ compiler=${CC:-cc}
 work=$(mktemp -d "${TMPDIR:-/tmp}/kbdx-transport.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM
-for board in ergodox; do
+for board in ergodox minidox; do
     set --
     if [ "$board" = ergodox ]; then
         set -- -DTEST_TWI "$root/keyboards/$board/twi.c"
