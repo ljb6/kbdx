@@ -21,6 +21,11 @@ firmware toolchain.
 - `tools/lib/` contains reusable `(kbdx ...)` Scheme libraries installed into
   Chibi's module path.
 - `tools/examples/` contains example keymap inputs.
+- `tools/tests/` contains C test programs and host register fixtures. The shell
+  runners `trackpoint-config-test.sh` and `transport-test.sh` compile and run
+  them with `make -C tools test`. Configuration checks exercise the public CLI
+  and generate board profiles in temporary directories. These tests require a
+  host C compiler and use the existing Chibi runtime; Python is not required.
 
 ## Usage
 - Global commands:
@@ -132,6 +137,9 @@ The generator understands these binding forms:
 (MOD modifier-name)      modifier press/release
 (TOGGLE layer-name)      toggle layer
 (MOMENT layer-name)      activate layer while held
+(TAP-HOLD tap hold ms)   tap binding, or hold binding after timeout
+(TAP-HOLD color tap hold ms)
+                         colored tap-hold; same color composes as hold
 (ACT function-name arg)  custom firmware action
 ```
 
@@ -150,6 +158,40 @@ such as `fn`, or non-negative integers, such as `1`.
 
 `(MOMENT layer-name)` activates a layer while held. It uses the same
 `layer-name` rules as `(TOGGLE ...)`.
+
+`(TAP-HOLD color tap hold ms)` delays a key decision until release, timeout, or
+another key press. Release before timeout emits the tap binding as down/up.
+Timeout emits the hold binding until release. Ordinary-key interruption is
+declared by `(key-colors ...)` and `(tap-hold-interruptions ...)` in the
+keyboard description. For example, `(key-colors (0 0 6) (1 7 13))` assigns
+color `0` to columns 0–6 and color `1` to columns 7–13; each interruption rule
+has the form `(tap|hold pending-tap-hold-color-class ordinary-key-color-class)`.
+Color classes may be exact colors or `even`/`odd`, so `(hold even odd)` means an
+opposite-hand ordinary key promotes every pending even-color TAP-HOLD to hold.
+Each matrix frame is first inspected as a chord: a TAP-HOLD that was already
+pending before the frame is promoted before bindings for the frame's new presses
+are latched. Thus a layer-hold can select the layer binding for a newly pressed
+key. Two TAP-HOLDs first pressed in the same frame are peers, so neither is
+promoted by the other. Same-color non-white TAP-HOLDs hold together once every
+pending key has reached `TAP_HOLD_COMPOSE_GRACE_MS` (default `120`). The
+compatibility form `(TAP-HOLD tap hold ms)` uses white.
+
+Within a frame, all releases are resolved in their reported order before the
+hold and press phases. Therefore, a pending TAP-HOLD released in the same scan
+as an opposite-hand press emits its tap; the press cannot retroactively promote
+that released key to hold.
+
+For modifier TAP-HOLDs, an ordinary-key HOLD interruption has a separate
+`TAP_HOLD_OPPOSITE_HAND_GRACE_MS` grace (default `100` ms). An opposite-hand
+key pressed before that grace taps the modifier key first; at or after the
+grace it resolves the modifier key as hold. Layer TAP-HOLDs remain immediate.
+
+After a tap, re-pressing the same tap-hold key within
+`TAP_HOLD_REPRESS_MS` (default `100`) applies its tap binding for the entire
+new press, bypassing tap-hold resolution. This allows a tap followed by a quick
+press-and-hold to use the host's normal key repeat, such as Backspace repeat
+for a Backspace/layer-tap key. Set `TAP_HOLD_REPRESS_MS` to `0` to disable
+this behavior.
 
 `(ACT function-name arg)` emits a custom firmware action. `function-name` is
 user-defined: it must be a symbol naming a C action function visible from the
@@ -246,6 +288,14 @@ The standard alias groups do not define aliases that lower to `(ACT ...)`.
 Action aliases depend on keyboard firmware functions, so define them in the
 keyboard file or in a keyboard-specific library.
 
+## TAP-HOLD conformance
+
+`conformance/kbdx/model/v2.scm` is the active declarative TAP-HOLD
+specification.  `make -C conformance test` compares it with the C binder using
+bounded, replayable traces for white interruption, color composition, timeout,
+quick re-press, and 16-bit clock wraparound.  The older v0/v1 comparison stays
+as a compatibility check for the ordinary-key subset.
+
 ## TrackPoint motion settings
 
 The firmware uses counts per packet. Below saturation, output is the raw
@@ -326,6 +376,7 @@ Validation:
 make -C core test
 make -C tools test
 make -C keyboards/ergodox build test
+make -C keyboards/minidox build test
 ```
 
 `make -C core test` includes `core/trackpoint_timing_test.c`, which compares the

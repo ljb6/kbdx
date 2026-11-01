@@ -11,13 +11,83 @@
 (define ergo-layer
   (layout-parser ergodox-template ergodox-slot-map alias->binding))
 
+(define home-row-timeout-ms 200)
+(define tap-hold-color-left-home 2)
+(define tap-hold-color-right-home 3)
+(define tap-hold-color-left-thumb 4)
+(define tap-hold-color-right-thumb 5)
+
+(define home-row-mod-aliases
+  (list (list "A" 'A 'SUPER tap-hold-color-left-home)
+        (list "S" 'S 'ALT tap-hold-color-left-home)
+        (list "D" 'D 'CTRL tap-hold-color-left-home)
+        (list "F" 'F 'SHIFT tap-hold-color-left-home)
+        (list "J" 'J 'SHIFT tap-hold-color-right-home)
+        (list "K" 'K 'CTRL tap-hold-color-right-home)
+        (list "L" 'L 'ALT tap-hold-color-right-home)
+        (list ";" 'SEMICOLON 'SUPER tap-hold-color-right-home)))
+
+(define (home-row-mod-binding tap-key hold-mod color)
+  (list 'TAP-HOLD
+        color
+        (list 'KEY tap-key)
+        (list 'MOD hold-mod)
+        home-row-timeout-ms))
+
+(define (thumb-tap-hold color tap-binding hold-binding)
+  (list 'TAP-HOLD
+        color
+        tap-binding
+        hold-binding
+        home-row-timeout-ms))
+
+(define thumb-bindings
+  (list (cons "⌫N" (thumb-tap-hold tap-hold-color-left-thumb
+                                     '(KEY BACKSPACE) '(NONE)))
+        (cons "⎋" (thumb-tap-hold tap-hold-color-left-thumb
+                                    '(KEY ESCAPE) '(MOMENT nav)))
+        (cons "↵" (thumb-tap-hold tap-hold-color-right-thumb
+                                    '(KEY ENTER) '(MOD SHIFT)))
+        (cons "⎵" (thumb-tap-hold tap-hold-color-right-thumb
+                                    '(KEY SPACE) '(NONE)))))
+
+(define (base-alias->binding alias)
+  (let ((thumb (assoc alias thumb-bindings))
+        (entry (assoc alias home-row-mod-aliases)))
+    (cond (thumb (cdr thumb))
+          (entry (home-row-mod-binding (cadr entry)
+                                       (car (cdr (cdr entry)))
+                                       (list-ref entry 3)))
+          (else (alias->binding alias)))))
+
+(define base-layer
+  (layout-parser ergodox-template ergodox-slot-map base-alias->binding))
+
 (keyboard
   (keymap-c "keyboard.c")
   (config-h "keyboard.h")
   (include "actions.h")
-  (trackpoint (pointer) (scroll))
+  ;; Colors are physical-key metadata: even is left, odd is right.
+  (key-colors (0 0 6) (1 7 13))
+  (tap-hold-interruptions
+    (tap even even) (hold even odd)
+    (hold odd even) (tap odd odd))
+  (trackpoint
+    ;; 26 mm lever: gain 5/26. Limit: 124 counts/packet.
+    (pointer
+      (input-damp 5/26)
+      (orientation 1 1)
+      (rise-time-ms 600)
+      (fastest-rise-time-ms 400)
+      (quantization-scale 1))
+    (scroll
+      (input-damp 5/26)
+      (orientation -1 1)
+      (rise-time-ms 600)
+      (fastest-rise-time-ms 400)
+      (quantization-scale 1/32)))
 
-  (ergo-layer base "
+  (base-layer base "
 ┌────┬───┬───┬───┬───┬───┬───┐      ┌───┬───┬───┬───┬───┬───┬────┐
 │ `  │ 1 │ 2 │ 3 │ 4 │ 5 │ ③⇕│      │μfn│ 6 │ 7 │ 8 │ 9 │ 0 │ -  │
 ├────┼───┼───┼───┼───┼───┼───┤      ├───┼───┼───┼───┼───┼───┼────┤
@@ -31,8 +101,26 @@
  └───┴───┴───┴───┴───┘│ ⌦ │ ⇞ │    │ ⇱ │ ⇲ │└───┴───┴───┴───┴───┘
                   ┌───┼───┼───┤    ├───┼───┼───┐
                   │   │   │ ⇟ │    │ ⌥ │   │   │
-                  │ ⌫ │ ⎋ ├───┤    ├───┤ ↵ │ ⎵ │
+                  │⌫N │ ⎋ ├───┤    ├───┤ ↵ │ ⎵ │
                   │   │   │ ⌃ │    │ ⇧ │   │   │
+                  └───┴───┴───┘    └───┴───┴───┘")
+
+  (ergo-layer nav "
+┌────┬───┬───┬───┬───┬───┬───┐      ┌───┬───┬───┬───┬───┬───┬────┐
+│    │   │   │   │   │   │   │      │   │   │   │   │   │   │    │
+├────┼───┼───┼───┼───┼───┼───┤      ├───┼───┼───┼───┼───┼───┼────┤
+│    │   │   │   │   │   │   │      │   │   │   │   │   │   │    │
+├────┼───┼───┼───┼───┼───┤   │      │   ├───┼───┼───┼───┼───┼────┤
+│    │   │   │   │   │   ├───┤      ├───┤ ← │ ↓ │ ↑ │ → │ ⇱ │ ⇲  │
+├────┼───┼───┼───┼───┼───┤   │      │   ├───┼───┼───┼───┼───┼────┤
+│    │   │   │   │   │   │   │      │   │ ⇞ │ ⌫ │ ⌦ │ ⇟ │   │    │
+└┬───┼───┼───┼───┼───┼───┴───┘      └───┴───┼───┼───┼───┼───┼───┬┘
+ │   │   │   │   │   │┌───┬───┐    ┌───┬───┐│   │   │   │   │   │
+ └───┴───┴───┴───┴───┘│   │   │    │   │   │└───┴───┴───┴───┴───┘
+                  ┌───┼───┼───┤    ├───┼───┼───┐
+                  │   │   │   │    │   │   │   │
+                  │   │   ├───┤    ├───┤   │   │
+                  │   │   │   │    │   │   │   │
                   └───┴───┴───┘    └───┴───┴───┘")
 
   (ergo-layer fn "

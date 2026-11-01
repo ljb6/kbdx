@@ -13,6 +13,8 @@ DEPS.binder_ffi+=	${COREDIR}/now.o
 DEPS.binder_ffi+=	${COREDIR}/ps2dec.o
 DEPS.binder_ffi+=	${COREDIR}/rbuf.o
 
+binder_ffi.${SOEXT}: ${DEPS.binder_ffi}
+
 HDRS.binder_ffi=	${COREDIR}/binder.h
 HDRS.binder_ffi+=	${COREDIR}/rbuf.h
 HDRS.binder_ffi+=	${COREDIR}/edge.h

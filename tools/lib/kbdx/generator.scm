@@ -8,7 +8,7 @@
      (kbdx-register-keyboard! (list 'keyboard (kbdx-keyboard-form form) ...)))))
 
 (define-syntax kbdx-keyboard-form
-  (syntax-rules (include keymap-c config-h layer trackpoint)
+  (syntax-rules (include keymap-c config-h layer trackpoint key-colors tap-hold-interruptions)
     ((_ (include header))
      (list 'include header))
     ((_ (keymap-c path))
@@ -17,6 +17,10 @@
      (list 'config-h path))
     ((_ (trackpoint form ...))
      '(trackpoint form ...))
+    ((_ (key-colors range ...))
+     '(key-colors range ...))
+    ((_ (tap-hold-interruptions rule ...))
+     '(tap-hold-interruptions rule ...))
     ((_ (layer name entry ...))
      '(layer name entry ...))
     ((_ (parser name layout))
@@ -40,6 +44,16 @@
 (define (ensure-int x what)
   (unless (and (integer? x) (>= x 0))
     (die what ": expected non-negative integer, got: " x))
+  x)
+
+(define (ensure-u16 x what)
+  (unless (and (integer? x) (>= x 0) (<= x 65535))
+    (die what ": expected uint16, got: " x))
+  x)
+
+(define (ensure-u8 x what)
+  (unless (and (integer? x) (>= x 0) (<= x 255))
+    (die what ": expected uint8, got: " x))
   x)
 
 (define (ensure-signed-int x what)
@@ -211,10 +225,14 @@
      (string-append "L(momentary, " (number->string (ensure-int (cadr b) "MOMENT layer")) ")"))
     ((and (pair? b) (eq? (car b) 'TOGGLE))
      (string-append "L(toggle, " (number->string (ensure-int (cadr b) "TOGGLE layer")) ")"))
+    ((and (pair? b) (eq? (car b) 'TAP-HOLD-DISABLE))
+     (if (= (length b) 1) "TD" (die "TAP-HOLD-DISABLE takes no arguments")))
     ((and (pair? b) (eq? (car b) 'L_MO))
      (string-append "L(momentary, " (number->string (ensure-int (cadr b) "L_MO layer")) ")"))
     ((and (pair? b) (eq? (car b) 'L_TOG))
      (string-append "L(toggle, " (number->string (ensure-int (cadr b) "L_TOG layer")) ")"))
+    ((and (pair? b) (eq? (car b) 'TAP-HOLD-REF))
+     (string-append "T(" (number->string (ensure-int (cadr b) "TAP-HOLD ref")) ")"))
     (else (die "unsupported binding: " b))))
 
 (define (ensure-layer-name x what)
@@ -242,6 +260,51 @@
 
 (define (trackpoint-form? x)
   (and (pair? x) (eq? (car x) 'trackpoint)))
+
+(define (key-colors-form? x)
+  (and (pair? x) (eq? (car x) 'key-colors)))
+
+(define (tap-hold-interruptions-form? x)
+  (and (pair? x) (eq? (car x) 'tap-hold-interruptions)))
+
+(define (parse-key-colors form)
+  (let ((colors (make-vector kbdx-km-size 0)))
+    (for-each
+      (lambda (range)
+        (unless (= (length range) 3)
+          (die "key-colors expects (color first-column last-column), got: " range))
+        (let ((color (ensure-u8 (car range) "key color"))
+              (first (ensure-int (cadr range) "key color first column"))
+              (last (ensure-int (caddr range) "key color last column")))
+          (when (or (> first 15) (> last 15) (> first last))
+            (die "invalid key color column range: " range))
+          (let loop-row ((row 0))
+            (when (< row 8)
+              (let loop-col ((col first))
+                (when (<= col last)
+                  (vector-set! colors (physical-key-index col row) color)
+                  (loop-col (+ col 1))))
+              (loop-row (+ row 1))))))
+      (cdr form))
+    colors))
+
+(define (parse-interrupt-color-class x what)
+  (cond ((eq? x 'even) (list 1 0))
+        ((eq? x 'odd) (list 1 1))
+        ((integer? x) (list 255 (ensure-u8 x what)))
+        (else (die what ": expected even, odd, or a color, got: " x))))
+
+(define (parse-tap-hold-interruptions form)
+  (map (lambda (rule)
+         (unless (= (length rule) 3)
+           (die "tap-hold-interruptions expects (tap|hold pending-color key-color), got: " rule))
+         (let ((resolution (car rule)))
+           (unless (memq resolution '(tap hold))
+             (die "tap-hold interruption must be tap or hold, got: " resolution))
+           (let ((pending (parse-interrupt-color-class (cadr rule) "pending TAP-HOLD color class"))
+                 (key (parse-interrupt-color-class (caddr rule) "interrupting key color class")))
+             (list resolution (car pending) (cadr pending) (car key) (cadr key)))))
+       (cdr form)))
 
 (define (trackpoint-mode-form? x mode)
   (and (pair? x) (eq? (car x) mode)))
@@ -409,7 +472,70 @@
     ((and (pair? binding) (eq? (car binding) 'L_TOG))
      (list 'TOGGLE
            (lookup-layer-index layer-map (cadr binding) "L_TOG layer")))
+    ((and (pair? binding) (eq? (car binding) 'TAP-HOLD))
+     (let* ((len (length binding))
+            (colored? (= len 5)))
+       (unless (or (= len 4) colored?)
+         (die "TAP-HOLD expects (TAP-HOLD tap hold timeout-ms) or "
+              "(TAP-HOLD color tap hold timeout-ms), got: " binding))
+       (let ((color (if colored?
+                        (ensure-u8 (cadr binding) "TAP-HOLD color")
+                        0))
+             (tap (normalize-binding (if colored?
+                                         (caddr binding)
+                                         (cadr binding))
+                                     layer-map))
+             (hold (normalize-binding (if colored?
+                                          (cadddr binding)
+                                          (caddr binding))
+                                      layer-map))
+             (timeout (ensure-u16 (if colored?
+                                      (car (cddddr binding))
+                                      (cadddr binding))
+                                  "TAP-HOLD timeout")))
+         (when (or (and (pair? tap) (eq? (car tap) 'TAP-HOLD))
+                   (and (pair? hold) (eq? (car hold) 'TAP-HOLD)))
+           (die "nested TAP-HOLD bindings are not supported: " binding))
+         (list 'TAP-HOLD color tap hold timeout))))
     (else binding)))
+
+(define (tap-hold-binding? b)
+  (and (pair? b) (eq? (car b) 'TAP-HOLD)))
+
+(define (collect-tap-holds! layer-used layer-cells)
+  (let ((tap-holds '()))
+    (letrec
+      ((lookup
+         (lambda (binding)
+           (let loop ((xs tap-holds) (i 0))
+             (cond
+               ((null? xs) #f)
+               ((equal? (car xs) binding) i)
+               (else (loop (cdr xs) (+ i 1)))))))
+       (intern
+         (lambda (binding)
+           (let ((found (lookup binding)))
+             (if found
+                 found
+                 (let ((idx (length tap-holds)))
+                   (set! tap-holds (append tap-holds (list binding)))
+                   idx))))))
+      (let ((layers (vector-length layer-cells)))
+        (let loop-layer ((l 0))
+          (when (< l layers)
+            (let* ((used (vector-ref layer-used l))
+                   (cells (vector-ref layer-cells l))
+                   (km-size (vector-length cells)))
+              (let loop-cell ((i 0))
+                (when (< i km-size)
+                  (when (and (vector-ref used i)
+                             (tap-hold-binding? (vector-ref cells i)))
+                    (vector-set! cells i
+                                 (list 'TAP-HOLD-REF
+                                       (intern (vector-ref cells i)))))
+                  (loop-cell (+ i 1)))))
+            (loop-layer (+ l 1))))))
+    tap-holds))
 
 (define (layer-set! layer-used layer-cells l col row binding)
   (unless (binding-none? binding)
@@ -916,7 +1042,9 @@
   (let* ((xs (cdr form))
          (includes '())
          (layer-forms '())
-         (trackpoint-form #f))
+         (trackpoint-form #f)
+         (key-colors (make-vector kbdx-km-size 0))
+         (interruptions '()))
     (for-each
       (lambda (x)
         (cond
@@ -932,6 +1060,10 @@
            (when trackpoint-form
              (die "duplicate trackpoint form"))
            (set! trackpoint-form x))
+          ((key-colors-form? x)
+           (set! key-colors (parse-key-colors x)))
+          ((tap-hold-interruptions-form? x)
+           (set! interruptions (parse-tap-hold-interruptions x)))
           ((layer-form? x) (set! layer-forms (cons x layer-forms)))
           ((template-layer-form? x) (set! layer-forms (cons x layer-forms)))
           ((and (pair? x)
@@ -981,9 +1113,9 @@
         ordered-layer-forms)
 
       (list layer-count names layer-used layer-cells (reverse includes)
-            trackpoint-form))))
+            trackpoint-form key-colors interruptions))))
 
-(define (emit-keymap-c out names layer-used layer-cells includes)
+(define (emit-keymap-c out names layer-used layer-cells includes key-colors interruptions)
   (display "/* Generated by tools/cli/kbdx.scm */\n" out)
   (display "#include \"keymap.h\"\n" out)
   (for-each
@@ -993,6 +1125,44 @@
       (display "\"\n" out))
     includes)
   (display "#include \"pk.h\"\n\n" out)
+  (display "const uint8_t keymap_key_colors[] KEYMAP_STORAGE = {\n" out)
+  (let loop ((i 0))
+    (when (< i kbdx-km-size)
+      (let ((color (vector-ref key-colors i)))
+        (when (not (= color 0))
+          (display "    [PK(" out) (display (number->string (modulo i 16)) out)
+          (display ", " out) (display (number->string (quotient i 16)) out)
+          (display ")] = " out) (display (number->string color) out) (display ",\n" out)))
+      (loop (+ i 1))))
+  (display "};\n\n" out)
+  (display "const struct tap_hold_interrupt keymap_tap_hold_interrupts[] KEYMAP_STORAGE = {\n" out)
+  (for-each (lambda (rule)
+              (display "    { " out) (display (number->string (cadr rule)) out)
+              (display ", " out) (display (number->string (caddr rule)) out)
+              (display ", " out) (display (number->string (list-ref rule 3)) out)
+              (display ", " out) (display (number->string (list-ref rule 4)) out)
+              (display ", TAP_HOLD_INTERRUPT_" out)
+              (display (if (eq? (car rule) 'tap) "TAP" "HOLD") out)
+              (display " },\n" out)) interruptions)
+  (display "};\n" out)
+  (display "const size_t keymap_tap_hold_interrupt_count = " out)
+  (display (number->string (length interruptions)) out) (display ";\n\n" out)
+  (let ((tap-holds (collect-tap-holds! layer-used layer-cells)))
+    (unless (null? tap-holds)
+      (display "const struct tap_hold keymap_tap_holds[] KEYMAP_STORAGE = {\n" out)
+      (for-each
+        (lambda (binding)
+          (display "    { .tap = " out)
+          (display (binding->c (caddr binding)) out)
+          (display ", .hold = " out)
+          (display (binding->c (cadddr binding)) out)
+          (display ", .timeout_ms = " out)
+          (display (number->string (car (cddddr binding))) out)
+          (display ", .color = " out)
+          (display (number->string (cadr binding)) out)
+          (display " },\n" out))
+        tap-holds)
+      (display "};\n\n" out)))
   (display "const struct layer keymap[] KEYMAP_STORAGE = {\n" out)
   (let* ((layers (vector-length names))
          (km-size (vector-length (vector-ref layer-cells 0))))
@@ -1046,6 +1216,8 @@
          (layer-cells (cadddr parsed))
          (includes (car (cddddr parsed)))
          (trackpoint-form (cadr (cddddr parsed)))
+         (key-colors (caddr (cddddr parsed)))
+         (interruptions (cadddr (cddddr parsed)))
          (max-col 0)
          (max-row 0))
     (let* ((layers (vector-length layer-used))
@@ -1062,13 +1234,13 @@
                     (set! max-row (max max-row row))))
                 (loop-i (+ i 1)))))
           (loop-l (+ l 1)))))
-    ;; Reject invalid settings before replacing generated files.
+    ;; Validate settings for --check too, and before replacing output files.
     (when trackpoint-form
       (emit-trackpoint-config (open-output-string) trackpoint-form))
     (when output
       (write-file output
                   (lambda (out)
-                    (emit-keymap-c out names layer-used layer-cells includes))))
+                    (emit-keymap-c out names layer-used layer-cells includes key-colors interruptions))))
     (when output-config
       (write-file output-config
                   (lambda (out)
@@ -1234,6 +1406,9 @@
   (display "  (MOD modifier-name)      modifier press/release\n")
   (display "  (TOGGLE layer-name)      toggle layer\n")
   (display "  (MOMENT layer-name)      activate layer while held\n")
+  (display "  (TAP-HOLD tap hold ms)   compatibility tap-hold form, uncolored\n")
+  (display "  (TAP-HOLD color tap hold ms)\n")
+  (display "                         colored tap-hold; same color composes\n")
   (display "  (ACT function-name arg)  custom firmware action\n"))
 
 (define (kbdx-print-symbol-list title xs)

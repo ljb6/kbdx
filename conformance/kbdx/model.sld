@@ -13,4 +13,4 @@
           (kbdx event)
           (kbdx keymap))
 
-  (include "model/v1.scm"))
+  (include "model/v2.scm"))

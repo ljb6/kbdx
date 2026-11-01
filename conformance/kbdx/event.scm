@@ -20,6 +20,8 @@
 ;;   (out ts event ...)
 ;;   (down kc)
 ;;   (up kc)
+;;   (mod-down bitmask)
+;;   (mod-up bitmask)
 ;;   (action down name arg)
 ;;   (action up name arg)
 ;;   (latch pk uid)
@@ -103,7 +105,7 @@
                       (frame-events frame))))
 
 (define (observable-intents frame)
-  (filter-events frame 'down 'up 'action))
+  (filter-events frame 'down 'up 'mod-down 'mod-up 'action))
 
 (define (tagged-list? x)
   (and (list? x)
@@ -140,6 +142,8 @@
                  (and (or (eq? op 'down) (eq? op 'up))
                       (action-name-valid? name)
                       (action-arg-valid? arg)))))
+         ((mod-down mod-up)
+          (and (= (length event) 2) (integer? (cadr event))))
          (else #f))))
 
 (define (trace-event? event)

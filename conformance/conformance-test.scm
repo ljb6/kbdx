@@ -74,6 +74,7 @@
 ;;
 ;; What remains is the observable contract at the binder boundary:
 ;; - `(down KC_X)` / `(up KC_X)` for key intents
+;; - `(mod-down bits)` / `(mod-up bits)` for modifier intents
 ;; - `(action down name arg)` / `(action up name arg)` for action intents
 ;;
 ;; `(add layer)` / `(rem layer)` trace events are also excluded here because the
@@ -85,7 +86,7 @@
 ;; -----------------------------------------------------------------------------
 
 ;; Upper bound for simultaneously pressed keys in the mixed generator.
-(define ABSOLUTE_MAX_ACTIVE_FINGERS 2)
+(define ABSOLUTE_MAX_ACTIVE_FINGERS 3)
 
 ;; Firmware ring-buffer capacity used by the SUT adapter.
 (define DEFAULT_RBUF_CAP 128)
@@ -96,9 +97,10 @@
 ;; Abstract clock increments explored by generated traces.
 (define CLOCK-MODULUS 65536)
 (define DEFAULT_CLOCK-STEPS '(1 128 65535))
-(define BOUNDARY_CLOCK-STEPS '(1 128 200 350 65535))
+(define BOUNDARY_CLOCK-STEPS '(1 99 100 101 119 120 121 199 200 201 349 350 351 65535))
 (define GENERATOR-SHAPES
-  '(mixed single-key two-key one-output buffer-pressure))
+  '(mixed single-key two-key one-output buffer-pressure white-interrupt same-color
+    different-color same-frame-different-color release-before-press layer-before-lookup rolling-interrupt same-tick-hold timeout repress wraparound))
 
 ;; Parameter for number of mixed release/press iterations.
 (define generator-transition-limit
@@ -157,13 +159,30 @@
 (define BINDER_TEST_LAYOUT_BINDINGS
   (list (cons 0 (make-binding 'kc 'KC_A))
         (cons 2 (make-binding 'kc 'KC_B))
-        (cons 3 (make-binding 'kc 'KC_C))))
+        (cons 3 (make-binding 'kc 'KC_C))
+        ;; Keep this isomorphic to core/keymap.c's conformance fixture.
+        (cons 4 (make-binding 'th 2 (make-binding 'kc 'KC_D) (make-binding 'mod 1) 200))
+        (cons 5 (make-binding 'th 3 (make-binding 'action 'test_action 17) (make-binding 'kc 'KC_E) 200))
+        (cons 6 (make-binding 'th 2 (make-binding 'kc 'KC_F) (make-binding 'action 'test_action 23) 200))
+        (cons 7 (make-binding 'th 4 (make-binding 'kc 'KC_G) (make-binding 'mo 1) 200))
+        (cons 8 (make-binding 'th 3 (make-binding 'kc 'KC_I) (make-binding 'kc 'KC_J) 350))
+        (cons 9 (make-binding 'th 5 (make-binding 'td) (make-binding 'kc 'KC_H) 200))))
+
+(define BINDER_TEST_KEY_COLORS '((2 . 1)))
+(define BINDER_TEST_INTERRUPTION_RULES
+  '((tap even even) (hold even odd)
+    (hold odd even) (tap odd odd)))
 
 (define BINDER_TEST_LAYER1_BINDINGS
-  '())
+  (list (cons 4 (make-binding 'kc 'KC_F5))))
 
 (define BINDER_TEST_LAYOUT_PKS
   (map car BINDER_TEST_LAYOUT_BINDINGS))
+
+;; Keep the exhaustive mixed cross-product small. TAP-HOLD behavior is covered
+;; by the focused replayable families below, while this retains its original
+;; ordinary-binding stress role.
+(define MIXED_LAYOUT_PKS '(0 2 3))
 
 (define ACTION-NAME-HASHES
   (list (cons (fnv1a32 "test_action") 'test_action)))
@@ -197,7 +216,7 @@
     (cond
       ((eq? shape 'all) GENERATOR-SHAPES)
       ((shape-valid? shape) (list shape))
-      (else (error opt "expects all, mixed, single-key, two-key, one-output, or buffer-pressure")))))
+      (else (error opt "expects a known conformance shape")))))
 
 (define (parse-clock-profile opt s)
   (let ((profile (string->symbol s)))
@@ -420,9 +439,11 @@
           (make-intent->event intent-kind
                               intent-down
                               intent_keycode
+                              intent_mods
                               intent_action_name_hash
                               intent_action_arg_u16
                               INTENT_KIND_KEY
+                              INTENT_KIND_MOD
                               INTENT_KIND_ACTION
                               action-name-from-hash)))
     (ASSERT bnd "binder_make failed")
@@ -478,7 +499,7 @@
 ;; the reference behavior for the C binder.
 (define (gld-task)
   (let* ((model-km (make-binder-test-keymap)))
-    (model-reset! model-km)
+    (model-reset! model-km BINDER_TEST_KEY_COLORS BINDER_TEST_INTERRUPTION_RULES)
     (let loop ((cnt 0))
       (let* ((rec (RECV 'gen cnt))
              (frame (car rec))
@@ -512,9 +533,9 @@
   (STOP))
 
 (define (gen-mixed-task)
-  (let* ((n-cap (active-finger-cap))
+  (let* ((n-cap (min (active-finger-cap) (length MIXED_LAYOUT_PKS)))
          (initial-count (choose-int 1 n-cap))
-         (initial-presses (choose-distinct-keys initial-count BINDER_TEST_LAYOUT_PKS))
+         (initial-presses (choose-distinct-keys initial-count MIXED_LAYOUT_PKS))
          (first-frame (make-frame 'in 0
                                   (map (lambda (pk) (make-event 'press pk))
                                        initial-presses)))
@@ -537,7 +558,7 @@
                  (available-presses (filter (lambda (pk)
                                               (and (not (memv pk after-release))
                                                    (not (memv pk to-release))))
-                                            BINDER_TEST_LAYOUT_PKS))
+                                            MIXED_LAYOUT_PKS))
                  (press-cap (min (- n-cap (length after-release))
                                  (length available-presses)))
                  (press-count (if last-transition?
@@ -574,8 +595,8 @@
             (make-frame 'in release-ts (list (make-event 'release pk)))))))
 
 (define (gen-two-key-task)
-  (let* ((first (choose-one BINDER_TEST_LAYOUT_PKS))
-         (second (choose-one (delete first BINDER_TEST_LAYOUT_PKS)))
+  (let* ((first (choose-one MIXED_LAYOUT_PKS))
+         (second (choose-one (delete first MIXED_LAYOUT_PKS)))
          (second-ts (advance-time 0))
          (release-ts (advance-time second-ts)))
     (send-frames-and-stop
@@ -614,6 +635,74 @@
             (make-frame 'in 1
                         (map (lambda (pk) (make-event 'release pk)) keys))))))
 
+;; Timing-focused families are deliberately finite and replayable.  The mixed
+;; generator remains useful stress coverage; these pin the TAP-HOLD boundaries.
+(define (gen-white-interrupt-task)
+  (let ((th (choose-one '(4 5 6 7))))
+    (send-frames-and-stop (list (make-frame 'in 0 (list (make-event 'press th)))
+      (make-frame 'in 1 (list (make-event 'press 0)))
+      (make-frame 'in 2 (list (make-event 'release 0) (make-event 'release th)))))))
+(define (gen-same-color-task)
+  (let ((t (choose-one '(119 120 121))))
+    (send-frames-and-stop (list (make-frame 'in 0 (list (make-event 'press 4)))
+      (make-frame 'in 1 (list (make-event 'press 6)))
+      (make-frame 'in t '()) (make-frame 'in (+ t 1) (list (make-event 'release 6) (make-event 'release 4)))))))
+(define (gen-different-color-task)
+  (send-frames-and-stop (list (make-frame 'in 0 (list (make-event 'press 4)))
+    (make-frame 'in 1 (list (make-event 'press 5)))
+    (make-frame 'in 2 (list (make-event 'release 5)))
+    (make-frame 'in 3 (list (make-event 'release 4))))))
+(define (gen-same-frame-different-color-task)
+  ;; Neither TAP-HOLD was pending before this chord frame, so the two-pass
+  ;; resolution deliberately leaves both pending.
+  (send-frames-and-stop (list
+    (make-frame 'in 0 (list (make-event 'press 4) (make-event 'press 5)))
+    (make-frame 'in 1 (list (make-event 'release 5)))
+    (make-frame 'in 2 (list (make-event 'release 4))))))
+(define (gen-release-before-press-task)
+  ;; The press is deliberately first in matrix order, but the prior TAP-HOLD
+  ;; release is processed first and therefore remains a tap.
+  (send-frames-and-stop (list
+    (make-frame 'in 0 (list (make-event 'press 4)))
+    (make-frame 'in 1 (list (make-event 'press 2) (make-event 'release 4)))
+    (make-frame 'in 2 (list (make-event 'release 2))))))
+(define (gen-layer-before-lookup-task)
+  ;; Key 7 holds layer 1; after its frame hold pass, key 4 must be looked up
+  ;; as layer 1's F5 rather than as layer 0's TAP-HOLD.
+  (send-frames-and-stop (list (make-frame 'in 0 (list (make-event 'press 7)))
+    (make-frame 'in 1 (list (make-event 'press 4)))
+    (make-frame 'in 2 (list (make-event 'release 4)))
+    (make-frame 'in 3 (list (make-event 'release 7))))))
+(define (gen-rolling-interrupt-task)
+  ;; A right-hand ordinary key that was pressed before a left TAP-HOLD must not
+  ;; resolve that later TAP-HOLD.  Only later presses may resolve pending keys.
+  (send-frames-and-stop
+    (list (make-frame 'in 0 (list (make-event 'press 2)))
+          (make-frame 'in 1 (list (make-event 'press 4)))
+          (make-frame 'in 2 (list (make-event 'release 2)))
+          (make-frame 'in 3 (list (make-event 'press 0)))
+          (make-frame 'in 4 (list (make-event 'release 0)
+                                  (make-event 'release 4))))))
+(define (gen-same-tick-hold-task)
+  (send-frames-and-stop
+    (list (make-frame 'in 0 (list (make-event 'press 4)
+                                  (make-event 'press 2)))
+          (make-frame 'in 1 (list (make-event 'release 2)
+                                  (make-event 'release 4))))))
+(define (gen-timeout-task)
+  (let ((t (choose-one '(199 200 201 349 350 351))))
+    (send-frames-and-stop (list (make-frame 'in 0 (list (make-event 'press 8)))
+      (make-frame 'in t '()) (make-frame 'in (+ t 1) (list (make-event 'release 8)))))))
+(define (gen-repress-task)
+  (let ((d (choose-one '(99 100 101))))
+    (send-frames-and-stop (list (make-frame 'in 0 (list (make-event 'press 6)))
+      (make-frame 'in 1 (list (make-event 'release 6)))
+      (make-frame 'in (+ 1 d) (list (make-event 'press 6)))
+      (make-frame 'in (+ 2 d) (list (make-event 'release 6)))))))
+(define (gen-wraparound-task)
+  (send-frames-and-stop (list (make-frame 'in 65500 (list (make-event 'press 4)))
+    (make-frame 'in 84 '()) (make-frame 'in 85 (list (make-event 'release 4))))))
+
 (define (gen-task)
   (let ((shape (apply CHOOSE (generator-shapes))))
     (case shape
@@ -622,6 +711,17 @@
       ((two-key) (gen-two-key-task))
       ((one-output) (gen-one-output-task))
       ((buffer-pressure) (gen-buffer-pressure-task))
+      ((white-interrupt) (gen-white-interrupt-task))
+      ((same-color) (gen-same-color-task))
+      ((different-color) (gen-different-color-task))
+      ((same-frame-different-color) (gen-same-frame-different-color-task))
+      ((release-before-press) (gen-release-before-press-task))
+      ((layer-before-lookup) (gen-layer-before-lookup-task))
+      ((rolling-interrupt) (gen-rolling-interrupt-task))
+      ((same-tick-hold) (gen-same-tick-hold-task))
+      ((timeout) (gen-timeout-task))
+      ((repress) (gen-repress-task))
+      ((wraparound) (gen-wraparound-task))
       (else (send-frames-and-stop (list (make-frame 'in 0 '())))))))
 
 ;; Pairwise matcher.

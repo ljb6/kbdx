@@ -64,6 +64,10 @@ all: test
 
 keyboard.o: keyboard.c
 
+DEPS.default_taphold= keyboard.o ${COREDIR}/rbuf.o ${COREDIR}/edge.o ${COREDIR}/binder.o ${COREDIR}/now.o
+default_taphold_test.o: keyboard.h
+default_taphold_test: default_taphold_test.o ${DEPS.default_taphold}
+
 test: keyboard.h ${BINS.test}
 	$Qset -e; for t in ${BINS.test}; do \
 		printf "[TEST] %s... " $$t; \

@@ -8,7 +8,7 @@ TESTS=		../event-test.scm ../adapter/binder-test.scm
 all: test
 
 test: ${TESTS}
-	@for t in ${TESTS}; do \
+	@set -e; for t in ${TESTS}; do \
 		echo "==> $$t"; \
 		${SCHEME} $$t; \
 	done

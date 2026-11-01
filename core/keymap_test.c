@@ -19,6 +19,14 @@ layer_momentary(struct binder *bnd, bool press, action_arg arg)
     (void)press;
     (void)arg;
 }
+void
+tap_hold_disable(struct binder *bnd, bool press, action_arg arg)
+{
+    (void)bnd;
+    (void)press;
+    (void)arg;
+}
+extern void test_action(struct binder *bnd, bool press, action_arg arg);
 
 #define assert_binding(b, e)                                                   \
     do {                                                                       \
@@ -45,6 +53,11 @@ main(void)
     assert_action(keymap_lookup(0, PK(1, 0)), L(toggle, 1));
     assert_binding(keymap_lookup(0, PK(2, 0)), K(KEY_B));
     assert_binding(keymap_lookup(0, PK(3, 0)), K(KEY_C));
+    assert(keymap_lookup(0, PK(4, 0))->kind == BINDING_TAP_HOLD);
+    assert(keymap_lookup(0, PK(5, 0))->kind == BINDING_TAP_HOLD);
+    assert(keymap_lookup(0, PK(6, 0))->kind == BINDING_TAP_HOLD);
+    assert(keymap_lookup(0, PK(7, 0))->kind == BINDING_TAP_HOLD);
+    assert(keymap_lookup(0, PK(8, 0))->kind == BINDING_TAP_HOLD);
     assert_binding(keymap_lookup(0, PK(0, 1)), M(MOD_SHIFT));
 
     /* Layer 1 overrides */

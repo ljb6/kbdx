@@ -1,12 +1,9 @@
 #pragma once
 
 #include "action.h"
+#include "config.h"
 
 #include <stdint.h>
-
-#ifndef BINDING_NAMES
-#define BINDING_NAMES 1
-#endif
 
 /* Binding types and USB HID key/mod/action definitions used across the
  * firmware. */
@@ -16,7 +13,10 @@ enum binding_kind {
     BINDING_MOD,
     BINDING_ACTION,
     BINDING_INTERNAL,
+    BINDING_TAP_HOLD,
 };
+
+struct tap_hold;
 
 struct binding {
     enum binding_kind kind;
@@ -27,7 +27,15 @@ struct binding {
         uint8_t keycode;
         uint8_t mods;
         struct action action;
+        const struct tap_hold *tap_hold;
     } v;
+};
+
+struct tap_hold {
+    struct binding tap;
+    struct binding hold;
+    uint16_t timeout_ms;
+    uint8_t color;
 };
 
 /* USB HID keyboard keycodes (subset) */
@@ -154,3 +162,7 @@ enum modifier_bits {
         .v.action = {.fn = (func),                                             \
                      .arg = (action_arg){.u16 = argval},                       \
                      BINDING_NAME_INIT(#func)}})
+#define BIND_TAP_HOLD_REF(ptr)                                                 \
+    ((struct binding){                                                         \
+        .kind = BINDING_TAP_HOLD,                                              \
+        BINDING_NAME_INIT("tap-hold") .v.tap_hold = (ptr)})

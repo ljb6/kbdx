@@ -8,8 +8,8 @@
          (if (eq? (car event) 'press) 1 0))
       #f))
 
-(define (make-intent->event kind down keycode action-name-hash
-                            action-arg-u16 key-kind action-kind
+(define (make-intent->event kind down keycode mods action-name-hash
+                            action-arg-u16 key-kind mod-kind action-kind
                             hash->action-name)
   (lambda (intent)
     (let ((k (kind intent)))
@@ -21,6 +21,9 @@
            (if (down intent)
                (make-event 'down kc)
                (make-event 'up kc))))
+        ((= k mod-kind)
+         (if (down intent) (make-event 'mod-down (mods intent))
+             (make-event 'mod-up (mods intent))))
         ((= k action-kind)
          (let* ((hash (action-name-hash intent))
                 (name (hash->action-name hash))

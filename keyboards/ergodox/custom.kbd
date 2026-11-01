@@ -1,0 +1,131 @@
+;; Experimental macOS accent-picker layout.  This starts from the default
+;; home-row-mod policy, adding a right-thumb one-shot TAP-HOLD bypass:
+;; tap ⒹS, then hold A/S/etc. to send a real held letter; hold ⒹS for symbols.
+(import (scheme base)
+        (kbdx generator)
+        (kbdx layout)
+        (kbdx aliases)
+        (kbdx aliases short)
+        (kbdx aliases navigation)
+        (kbdx aliases symbols))
+
+(include "layout.scm")
+(include "aliases.scm")
+
+;; Shifted US-layout symbols.  The numeric argument is the HID keycode whose
+;; shifted form is sent by action_shifted_key.
+(define (shifted hid) (list 'ACT 'action_shifted_key hid))
+(define-alias "!" (shifted 30)) (define-alias "@" (shifted 31))
+(define-alias "#" (shifted 32)) (define-alias "$" (shifted 33))
+(define-alias "%" (shifted 34)) (define-alias "^" (shifted 35))
+(define-alias "&" (shifted 36)) (define-alias "*" (shifted 37))
+(define-alias "(" (shifted 38)) (define-alias ")" (shifted 39))
+(define-alias "_" (shifted 45)) (define-alias "+" (shifted 46))
+(define-alias "{" (shifted 47)) (define-alias "}" (shifted 48))
+(define-alias "|" (shifted 49)) (define-alias "~" (shifted 53))
+(define-alias "?" (shifted 56))
+
+(define ergo-layer (layout-parser ergodox-template ergodox-slot-map alias->binding))
+(define timeout 200)
+(define (hr key mod color)
+  (list 'TAP-HOLD color (list 'KEY key) (list 'MOD mod) timeout))
+(define (custom-alias alias)
+  (cond ((string=? alias "A") (hr 'A 'SUPER 2))
+        ((string=? alias "S") (hr 'S 'ALT 2))
+        ((string=? alias "D") (hr 'D 'CTRL 2))
+        ((string=? alias "F") (hr 'F 'SHIFT 2))
+        ((string=? alias "J") (hr 'J 'SHIFT 3))
+        ((string=? alias "K") (hr 'K 'CTRL 3))
+        ((string=? alias "L") (hr 'L 'ALT 3))
+        ((string=? alias ";") (hr 'SEMICOLON 'SUPER 3))
+        ((string=? alias "⌫N") (list 'TAP-HOLD 4 (list 'KEY 'BACKSPACE) '(NONE) timeout))
+        ((string=? alias "⎋") (list 'TAP-HOLD 4 (list 'KEY 'ESCAPE) (list 'MOMENT 'nav) timeout))
+        ((string=? alias "↵") (list 'TAP-HOLD 5 (list 'KEY 'ENTER) (list 'MOD 'SHIFT) timeout))
+        ((string=? alias "⎵") (list 'TAP-HOLD 5 (list 'KEY 'SPACE) '(NONE) timeout))
+        ((string=? alias "ⒹR") (list 'TAP-HOLD 5 (list 'TAP-HOLD-DISABLE) (list 'MOMENT 'sym-left) timeout))
+        ((string=? alias "ⒹL") (list 'TAP-HOLD 4 (list 'TAP-HOLD-DISABLE) (list 'MOMENT 'sym-right) timeout))
+        (else (alias->binding alias))))
+(define base-layer (layout-parser ergodox-template ergodox-slot-map custom-alias))
+
+(keyboard
+  (keymap-c "keyboard.c")
+  (config-h "keyboard.h")
+  (include "actions.h")
+  (key-colors (0 0 6) (1 7 13))
+  (tap-hold-interruptions
+    (tap even even) (hold even odd)
+    (hold odd even) (tap odd odd))
+  (trackpoint
+    ;; 26 mm lever: gain 5/26. Limit: 124 counts/packet.
+    (pointer
+      (quantization-scale 1)
+      (orientation 1 1)
+      (input-damp 5/26)
+      (rise-time-ms 600)
+      (fastest-rise-time-ms 400))
+    (scroll
+      (quantization-scale 1/32)
+      (orientation -1 1)
+      (input-damp 5/26)
+      (rise-time-ms 600)
+      (fastest-rise-time-ms 400)))
+
+  (base-layer base "
+┌────┬───┬───┬───┬───┬───┬───┐      ┌───┬───┬───┬───┬───┬───┬────┐
+│ `  │ 1 │ 2 │ 3 │ 4 │ 5 │ ③⇕│      │μfn│ 6 │ 7 │ 8 │ 9 │ 0 │ -  │
+├────┼───┼───┼───┼───┼───┼───┤      ├───┼───┼───┼───┼───┼───┼────┤
+│ \\ │ Q │ W │ E │ R │ T │ ① │      │ ② │ Y │ U │ I │ O │ P │ =  │
+├────┼───┼───┼───┼───┼───┤   │      │   ├───┼───┼───┼───┼───┼────┤
+│ ⇥  │ A │ S │ D │ F │ G ├───┤      ├───┤ H │ J │ K │ L │ ; │ '  │
+├────┼───┼───┼───┼───┼───┤ [ │      │ ] ├───┼───┼───┼───┼───┼────┤
+│    │ Z │ X │ C │ V │ B │   │      │   │ N │ M │ , │ . │ / │    │
+└┬───┼───┼───┼───┼───┼───┴───┘      └───┴───┼───┼───┼───┼───┼───┬┘
+ │   │   │   │   │   │┌───┬───┐    ┌───┬───┐│ ← │ ↓ │ ↑ │ → │   │
+ └───┴───┴───┴───┴───┘│ ⌦ │ ⇞ │    │ ⇱ │ ⇲ │└───┴───┴───┴───┴───┘
+                  ┌───┼───┼───┤    ├───┼───┼───┐
+                  │   │   │ ⇟ │    │ ⌥ │   │   │
+                  │⌫N │ ⎋ ├───┤    ├───┤ ↵ │ ⎵ │
+                  │   │   │ ⒹL│    │ ⒹR│   │   │
+                  └───┴───┴───┘    └───┴───┴───┘")
+
+  (ergo-layer fn "")
+
+  ;; Miryoku-style SYM: a right-thumb hold leaves the opposite (left) hand
+  ;; free for symbols. Unspecified positions remain transparent/nop.
+  (ergo-layer sym-left "
+┌────┬───┬───┬───┬───┬───┬───┐      ┌───┬───┬───┬───┬───┬───┬────┐
+│    │   │   │   │   │   │   │      │   │   │   │   │   │   │    │
+├────┼───┼───┼───┼───┼───┼───┤      ├───┼───┼───┼───┼───┼───┼────┤
+│    │ 1 │ 2 │ 3 │ 4 │ 5 │   │      │   │   │   │   │   │   │    │
+├────┼───┼───┼───┼───┼───┤   │      │   ├───┼───┼───┼───┼───┼────┤
+│    │ ` │   │BSL│ ⇥ │ [ ├───┤      ├───┤   │ ⇧ │ ⌃ │ ⌥ │ ⌘ │    │
+├────┼───┼───┼───┼───┼───┤   │      │   ├───┼───┼───┼───┼───┼────┤
+│    │ F1│ F2│ F3│ F4│ F5│   │      │   │   │   │   │   │   │    │
+└┬───┼───┼───┼───┼───┼───┴───┘      └───┴───┼───┼───┼───┼───┼───┬┘
+ │   │   │   │   │   │┌───┬───┐    ┌───┬───┐│   │   │   │   │   │
+ └───┴───┴───┴───┴───┘│   │   │    │   │   │└───┴───┴───┴───┴───┘
+                  ┌───┼───┼───┤    ├───┼───┼───┐
+                  │   │   │   │    │   │   │   │
+                  │   │   ├───┤    ├───┤   │   │
+                  │   │   │   │    │   │   │   │
+                  └───┴───┴───┘    └───┴───┴───┘")
+
+  (ergo-layer sym-right "
+┌────┬───┬───┬───┬───┬───┬───┐      ┌───┬───┬───┬───┬───┬───┬────┐
+│    │   │   │   │   │   │   │      │   │   │   │   │   │   │    │
+├────┼───┼───┼───┼───┼───┼───┤      ├───┼───┼───┼───┼───┼───┼────┤
+│    │   │   │   │   │   │   │      │   │ 6 │ 7 │ 8 │ 9 │ 0 │    │
+├────┼───┼───┼───┼───┼───┤   │      │   ├───┼───┼───┼───┼───┼────┤
+│    │ ⌘ │ ⌥ │ ⌃ │ ⇧ │   ├───┤      ├───┤ ] │ = │ - │   │ ' │    │
+├────┼───┼───┼───┼───┼───┤   │      │   ├───┼───┼───┼───┼───┼────┤
+│    │   │   │   │   │   │   │      │   │ F6│ F7│ F8│ F9│F10│    │
+└┬───┼───┼───┼───┼───┼───┴───┘      └───┴───┼───┼───┼───┼───┼───┬┘
+ │   │   │   │   │   │┌───┬───┐    ┌───┬───┐│   │   │   │   │   │
+ └───┴───┴───┴───┴───┘│   │   │    │   │   │└───┴───┴───┴───┴───┘
+                  ┌───┼───┼───┤    ├───┼───┼───┐
+                  │   │   │   │    │   │   │   │
+                  │   │   ├───┤    ├───┤   │   │
+                  │   │   │   │    │   │   │   │
+                  └───┴───┴───┘    └───┴───┴───┘")
+
+  (ergo-layer nav ""))

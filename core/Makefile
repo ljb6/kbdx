@@ -13,7 +13,7 @@ BINS.test=		${SRCS.test:S/.c//}
 BINS.test=		${SRCS.test:.c=}
 
 DEPS.matrix=		rbuf.o edge.o debouncer.o
-DEPS.binder=		rbuf.o edge.o keymap.o
+DEPS.binder=		rbuf.o edge.o keymap.o now.o
 
 all: version.h ${BINS.test}
 	@echo ${BINS.test}

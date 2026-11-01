@@ -90,7 +90,7 @@ for board in ergodox; do
     if [ "$board" = minidox ]; then
         keymaps=default; gain=160; scale=4
     else
-        keymaps=default; gain=49; scale=8
+        keymaps='default custom'; gain=49; scale=8
     fi
     for keymap in $keymaps; do
         cp "$root/keyboards/$board/$keymap.kbd" "$work/$board/"

@@ -54,9 +54,11 @@
           (make-intent->event intent-kind
                               intent-down
                               intent_keycode
+                              intent_mods
                               intent_action_name_hash
                               intent_action_arg_u16
                               INTENT_KIND_KEY
+                              INTENT_KIND_MOD
                               INTENT_KIND_ACTION
                               (lambda (_hash) #f))))
     (ASSERT bnd "binder_make failed")
