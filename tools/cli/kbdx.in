@@ -2,7 +2,11 @@
 set -euo pipefail
 
 root=$(CDPATH= cd "$(dirname "$0")" && pwd)
-local_chibi="${root}/deps/local/bin/chibi-scheme"
+local_prefix="${root}/deps/local"
+local_chibi="${local_prefix}/bin/chibi-scheme"
+chibi_modpath="${local_prefix}/share/chibi:${local_prefix}/lib/chibi:${root}/tools/lib:.${CHIBI_MODULE_PATH:+:${CHIBI_MODULE_PATH}}"
+local_chibi_libpath="${local_prefix}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+local_chibi_dylibpath="${local_prefix}/lib${DYLD_LIBRARY_PATH:+:${DYLD_LIBRARY_PATH}}"
 kbdx_cli="${root}/tools/cli/kbdx.scm"
 source_modules="${root}/tools/lib"
 
@@ -53,9 +57,15 @@ if [[ "$#" -eq 1 && ( "$1" == "--version" || "$1" == "-V" ) ]]; then
 fi
 
 if [[ -x "${local_chibi}" ]]; then
-	chibi=("${local_chibi}" -xscheme.base -I "${source_modules}" -I . "${kbdx_cli}")
+	chibi=(env
+		"CHIBI_MODULE_PATH=${chibi_modpath}"
+		"LD_LIBRARY_PATH=${local_chibi_libpath}"
+		"DYLD_LIBRARY_PATH=${local_chibi_dylibpath}"
+		"${local_chibi}" -xscheme.base -I "${source_modules}" -I . "${kbdx_cli}")
 elif command -v chibi-scheme >/dev/null 2>&1; then
-	chibi=(chibi-scheme -xscheme.base -I "${source_modules}" -I . "${kbdx_cli}")
+	chibi=(env
+		"CHIBI_MODULE_PATH=${chibi_modpath}"
+		chibi-scheme -xscheme.base -I "${source_modules}" -I . "${kbdx_cli}")
 else
 	printf '%s\n' "kbdx: chibi-scheme not found. Run 'make -C tools' first." >&2
 	exit 127

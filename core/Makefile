@@ -1,7 +1,7 @@
 include ../common.mk
 include ../testing.mk
 
-CFLAGS=			-std=c99 -Wall -Wextra -pedantic
+CFLAGS=			-std=c11 -Wall -Wextra -pedantic
 CFLAGS+=		-I.
 CFLAGS+=		-DLOG_LEVEL=DEBUG
 CFLAGS.cov=		${CFLAGS} --coverage

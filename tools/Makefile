@@ -1,5 +1,4 @@
 include ../common.mk
-include ../testing.mk
 
 CHIBI_MODDIR=	${LOCAL}/share/chibi
 KBDX_SRCDIR=	lib/kbdx
@@ -10,7 +9,13 @@ KBDX_SCRIPT=	${ROOTDIR}/kbdx
 all: install
 
 deps:
-	@${MAKE} -C ${ROOTDIR}/deps install-chibi
+	@if [ -x "${LOCAL}/bin/chibi-scheme" ]; then \
+		printf '  CHIBI\t%s\n' "${LOCAL}/bin/chibi-scheme"; \
+	elif command -v chibi-scheme >/dev/null 2>&1; then \
+		printf '  CHIBI\t%s\n' "$$(command -v chibi-scheme)"; \
+	else \
+		${MAKE} -C ${ROOTDIR}/deps install-chibi; \
+	fi
 
 install: deps install-libs install-script
 

@@ -4,23 +4,25 @@ CLANG=		clang
 CFLAGS.objs+=	-I${COREDIR}
 CFLAGS.objs+=	-fPIC
 CFLAGS.objs+=	-MMD -MP
+CHIBI_CFLAGS=	$(shell pkg-config --cflags chibi-scheme 2>/dev/null || printf -- '-I%s/include' '${LOCAL}')
+CHIBI_CFLAGS!=	pkg-config --cflags chibi-scheme 2>/dev/null || printf -- '-I%s/include' '${LOCAL}'
+CHIBI_LIBS=	$(shell pkg-config --libs chibi-scheme 2>/dev/null || printf -- '-L%s/lib -lchibi-scheme' '${LOCAL}')
+CHIBI_LIBS!=	pkg-config --libs chibi-scheme 2>/dev/null || printf -- '-L%s/lib -lchibi-scheme' '${LOCAL}'
 LDFLAGS.ffi+=	${SHARED}
-CFLAGS.ffi+=	-I. -I${LOCAL}/include
+CFLAGS.ffi+=	-I. ${CHIBI_CFLAGS}
 CFLAGS.ffi+=	-Wno-unused-parameter
-LDFLAGS.ffi+=	-L${LOCAL}/lib
+LDFLAGS.ffi+=	${CHIBI_LIBS}
 
 # Mockoto tool and flags
 MOCKOTO=	${LOCAL}/bin/mockoto
-RESOURCE_DIR_=	${CLANG} -print-resource-dir
-RESOURCE_DIR=	$(shell ${RESOURCE_DIR_})
-RESOURCE_DIR!=	${RESOURCE_DIR_}
+MOCKOTO_READY=	${ROOTDIR}/tools/mockoto-ready.sh
 
 .PHONY: all
 all:
 
 .SUFFIXES:
 .SUFFIXES: .h .c .o
-.SUFFIXES: _test.o _test
+.SUFFIXES: _test.c _test.o _test
 .SUFFIXES: _test.scm _ffi.c _ffi.dylib _ffi.so _mock.c _mock.h _mock.o
 
 .c.o:
@@ -46,6 +48,14 @@ _test.o_test:
 	$Q${CC} ${LDFLAGS} -o $@ $< ${DEPS.$*} ${DEPS.$*_test} $*.o
 	@printf 'done\n'
 
+_test.c_test:
+	@${MAKE} -s CFLAGS="${CFLAGS}" LDFLAGS="${LDFLAGS}" -f ${MKFILE} \
+		Q=$Q ${DEPS.$*} ${DEPS.$*_test} $*.o $@.o
+
+	@printf '    BUILD\t$@... '
+	$Q${CC} ${LDFLAGS} -o $@ $@.o ${DEPS.$*} ${DEPS.$*_test} $*.o
+	@printf 'done\n'
+
 # ------------------------------------------------------------------------------
 # .h -> _mock.c -> _mock.o
 # .h -> _mock.h
@@ -57,13 +67,13 @@ _test.o_test:
 .h_mock.c:
 	@printf '     MOCK\t$@... '
 	$Q${MOCKOTO} --mode c $< -- \
-		${CFLAGS.ffi} -resource-dir "${RESOURCE_DIR}" > "$@"
+		${CFLAGS.ffi} -resource-dir "$$(${CLANG} -print-resource-dir)" > "$@"
 	@printf 'done\n'
 
 .h_mock.h:
 	@printf '     MOCK\t$@... '
 	$Q${MOCKOTO} --mode h $< -- \
-		${CFLAGS.ffi} -resource-dir "${RESOURCE_DIR}" > "$@"
+		${CFLAGS.ffi} -resource-dir "$$(${CLANG} -print-resource-dir)" > "$@"
 	@printf 'done\n'
 
 # ------------------------------------------------------------------------------
@@ -89,7 +99,7 @@ _test.o_test:
 
 	@printf '      FFI\t$@... '
 	$Q${MOCKOTO} ${MFLAGS.$*_ffi} --mode chibi-c $< ${HDRS.$*_ffi} -- \
-		${CFLAGS.ffi} -resource-dir "${RESOURCE_DIR}" > "$@"
+		${CFLAGS.ffi} -resource-dir "$$(${CLANG} -print-resource-dir)" > "$@"
 	@printf 'done\n'
 
 _ffi.c_ffi.${SOEXT}:
@@ -97,7 +107,7 @@ _ffi.c_ffi.${SOEXT}:
 		Q=$Q ${DEPS.$*_ffi} $*_ffi.o
 
 	@printf '     LINK\t$@... '
-	$Q${CC} ${LDFLAGS.ffi} -o $@ $*_ffi.o ${DEPS.$*_ffi} -lchibi-scheme
+	$Q${CC} ${LDFLAGS.ffi} -o $@ $*_ffi.o ${DEPS.$*_ffi}
 	@printf 'done\n'
 
 # ------------------------------------------------------------------------------

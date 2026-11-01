@@ -10,7 +10,7 @@ CFLAGS.ffi+=		-Imock/include
 KBD_KEYMAP?=		default
 
 SRCS.test=		$(wildcard *_test.c)
-SRCS.test!=		ls *_test.c
+SRCS.test!=		find . -maxdepth 1 -name '*_test.c' -exec basename {} \;
 BINS.test=		${SRCS.test:S/.c//}
 BINS.test=		${SRCS.test:.c=}
 
@@ -28,7 +28,21 @@ HDRS.left_hand_ffi=	twi_mock.h mcp23018.h
 
 all: test
 
-test: keyboard.h ${BINS.test} ${LIBS.test} ${LOGS.test}
+test: keyboard.h ${BINS.test}
+	$Qfor t in ${BINS.test}; do \
+		printf "[TEST] %s... " $$t; \
+		./$$t; \
+	done
+	$Qset -- ${SCMS.test}; \
+	if ${MOCKOTO_READY} "${MOCKOTO}" "${CLANG}"; \
+	then \
+		${MAKE} -f ${MKFILE} ${LIBS.test} ${LOGS.test}; \
+	else \
+		for t do \
+			printf "[SKIP] %s (missing mockoto/clang)\n" "$$t"; \
+		done; \
+	fi
+
 clean:
 	@rm -rf *.o *.dylib *.so ${BINS.test} *_ffi.c *_mock.c *_mock.h *.log
 	@rm -rf *.gcno *.gcda *.gcov *.d

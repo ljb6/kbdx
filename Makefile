@@ -1,7 +1,15 @@
 include common.mk
 include testing.mk
 
-all: build
+.PHONY: all help build test clean
+
+all: help
+
+help:
+	@printf 'Targets:\n'
+	@printf '  build  Build the kbdx tool\n'
+	@printf '  test   Run core, keyboard, and conformance tests\n'
+	@printf '  clean  Remove build outputs\n'
 
 build:
 	@${MAKE} -C tools
