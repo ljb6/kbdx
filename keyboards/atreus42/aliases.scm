@@ -1,0 +1,30 @@
+;; these are some common aliases
+
+(define inf-binding
+  '(ACT action_print_config 0))
+
+(define (unicode-hex code)
+  (list 'ACT 'action_mac_unicode_hex code))
+
+(define-alias BTL '(ACT action_bootloader 0))
+(define-alias λ- '(ACT action_input_source_prev 0))
+(define-alias λ+ '(ACT action_input_source_next 0))
+(define-alias α (unicode-hex #x03B1))
+(define-alias β (unicode-hex #x03B2))
+(define-alias γ (unicode-hex #x03B3))
+(define-alias δ (unicode-hex #x03B4))
+(define-alias ε (unicode-hex #x03B5))
+(define-alias η (unicode-hex #x03B7))
+(define-alias θ (unicode-hex #x03B8))
+(define-alias κ (unicode-hex #x03BA))
+(define-alias λ (unicode-hex #x03BB))
+(define-alias μ (unicode-hex #x03BC))
+(define-alias ν (unicode-hex #x03BD))
+(define-alias π (unicode-hex #x03C0))
+(define-alias ρ (unicode-hex #x03C1))
+(define-alias σ (unicode-hex #x03C3))
+(define-alias τ (unicode-hex #x03C4))
+(define-alias φ (unicode-hex #x03C6))
+(define-alias ω (unicode-hex #x03C9))
+(define-alias μfn '(MOMENT fn))
+(define-alias INF inf-binding)
