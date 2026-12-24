@@ -4,9 +4,9 @@ include ../../testing.mk
 
 CFLAGS+=		-I.
 CFLAGS+=		-I${COREDIR}
-CFLAGS+=		-Imock/include
+CFLAGS+=		-I../avr/mock/include
 CFLAGS.ffi+=		-I${COREDIR}
-CFLAGS.ffi+=		-Imock/include
+CFLAGS.ffi+=		-I../avr/mock/include
 KBD_KEYMAP?=		default
 
 SRCS.test=		$(wildcard *_test.c)
@@ -32,21 +32,21 @@ DEPS.default_taphold+=	${COREDIR}/binder.o ${COREDIR}/now.o ${COREDIR}/error.o
 DEPS.actions_ffi=	actions.o actions_test_storage.o
 DEPS.actions_ffi+=	usb_mock.o info_mock.o trackpoint_mock.o
 DEPS.actions_ffi+=	${COREDIR}/rbuf.o ${COREDIR}/error.o
-HDRS.actions_ffi=	mock/include/usb.h
+HDRS.actions_ffi=	../avr/mock/include/usb.h
 HDRS.actions_ffi+=	${COREDIR}/intent.h
 HDRS.actions_ffi+=	${COREDIR}/keycodes.h
 HDRS.actions_ffi+=	usb_mock.h
 MFLAGS.actions_ffi+=	--include-static
 
-usb_mock.c: mock/include/usb.h
+usb_mock.c: ../avr/mock/include/usb.h
 	@printf '     MOCK\t$@... '
-	$Q${MOCKOTO} --mode c mock/include/usb.h -- \
+	$Q${MOCKOTO} --mode c ../avr/mock/include/usb.h -- \
 		${CFLAGS.ffi} -resource-dir "$$(${CLANG} -print-resource-dir)" > "$@"
 	@printf 'done\n'
 
-usb_mock.h: mock/include/usb.h
+usb_mock.h: ../avr/mock/include/usb.h
 	@printf '     MOCK\t$@... '
-	$Q${MOCKOTO} --mode h mock/include/usb.h -- \
+	$Q${MOCKOTO} --mode h ../avr/mock/include/usb.h -- \
 		${CFLAGS.ffi} -resource-dir "$$(${CLANG} -print-resource-dir)" > "$@"
 	@printf 'done\n'
 
