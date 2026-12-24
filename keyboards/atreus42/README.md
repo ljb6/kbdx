@@ -1,7 +1,7 @@
 # Atreus 42 Firmware And Tests
 
 This directory contains firmware, generated keymaps, and host-side tests for a
-single-controller Atreus 42 (ATmega32U4: Teensy or Pro Micro).  Its complete
+single-controller Atreus 42 (ATmega32U4: Pro Micro).  Its complete
 matrix is connected directly to the controller; it has no split-hand transport,
 MCP23018, TWI, LED, PS/2 or TrackPoint support.
 
@@ -42,23 +42,17 @@ make -C keyboards/atreus42 clean
 make -C keyboards/atreus42 KBD_KEYMAP=ljb6 build
 ```
 
-Upload the firmware to a Teensy with `teensy_loader_cli`:
-
-```sh
-make -C keyboards/atreus42 flash
-```
-
 Upload the firmware to a Pro Micro (Caterina bootloader) with `avrdude`.
 Double-tap RST to GND to enter the bootloader, find the port that appears
 (it only exists for about 8 seconds), and pass it as `PORT`:
 
 ```sh
 ls /dev/cu.usbmodem*
-make -C keyboards/atreus42 flash-promicro PORT=/dev/cu.usbmodemXXXX
+make -C keyboards/atreus42 flash PORT=/dev/cu.usbmodemXXXX
 ```
 
-`flash-promicro` flashes the existing `firmware.hex`, so build it first. The
-bootloader key (`BTL`) only works on a Teensy; on a Pro Micro use the reset
+Build the firmware before entering the bootloader, as the window is short. The
+bootloader key (`BTL`) does not work on the Pro Micro yet; use the reset
 double-tap instead.
 
 Run Atreus 42 host-side tests:

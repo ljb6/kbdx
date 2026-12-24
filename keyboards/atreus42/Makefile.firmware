@@ -52,16 +52,13 @@ firmware.hex: main.elf
 size: main.elf
 	@${AVR_SIZE} -A main.elf
 
-flash: firmware.hex
-	teensy_loader_cli -mmcu=atmega32u4 -w firmware.hex
-
 # Pro Micro (Caterina bootloader): double-tap RST to GND, then pass the port
-# that appears: make flash-promicro PORT=/dev/cu.usbmodemXXXX
-flash-promicro: firmware.hex
-	@test -n "${PORT}" || { echo "usage: make flash-promicro PORT=/dev/cu.usbmodemXXXX"; exit 1; }
+# that appears: make flash PORT=/dev/cu.usbmodemXXXX
+flash: firmware.hex
+	@test -n "${PORT}" || { echo "usage: make flash PORT=/dev/cu.usbmodemXXXX"; exit 1; }
 	avrdude -p atmega32u4 -c avr109 -P "${PORT}" -U flash:w:firmware.hex:i
 
 clean:
 	rm -rf *.hex *.elf *.o keyboard.c keyboard.h
 
-.PHONY: all build size flash flash-promicro clean
+.PHONY: all build size flash clean

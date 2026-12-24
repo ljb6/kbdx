@@ -1,7 +1,7 @@
 include ../../common.mk
 include ../../testing.mk
 
-.PHONY: all build firmware test size info flash flash-promicro clean
+.PHONY: all build firmware test size info flash clean
 
 KBD_KEYMAP?=	default
 
@@ -19,10 +19,7 @@ size:
 info: size
 
 flash:
-	@${MAKE} -f Makefile.firmware KBD_KEYMAP="${KBD_KEYMAP}" flash
-
-flash-promicro:
-	@${MAKE} -f Makefile.firmware KBD_KEYMAP="${KBD_KEYMAP}" PORT="${PORT}" flash-promicro
+	@${MAKE} -f Makefile.firmware KBD_KEYMAP="${KBD_KEYMAP}" PORT="${PORT}" flash
 
 clean:
 	@${MAKE} -f Makefile.firmware KBD_KEYMAP="${KBD_KEYMAP}" clean

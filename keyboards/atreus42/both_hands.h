@@ -4,7 +4,7 @@ struct cstate;
 
 /*
  * Scan the complete Atreus 42 matrix connected directly to the controller
- * (Teensy or Pro Micro).
+ * (Pro Micro).
  *
  * Fill the row_pins and col_pins arrays in both_hands.c with the port-bit
  * assignments for this board before flashing firmware.
