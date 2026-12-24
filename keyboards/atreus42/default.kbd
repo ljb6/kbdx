@@ -1,4 +1,5 @@
-;; macOS accent-picker layout with home-row modifiers and thumb layers.
+;; Colemak-DH, US-International.
+;;
 (import (scheme base)
         (kbdx generator)
         (kbdx layout)
@@ -18,90 +19,53 @@
 (define-alias "%" (shifted 34)) (define-alias "^" (shifted 35))
 (define-alias "&" (shifted 36)) (define-alias "*" (shifted 37))
 (define-alias "(" (shifted 38)) (define-alias ")" (shifted 39))
-(define-alias "_" (shifted 45)) (define-alias "+" (shifted 46))
+(define-alias "+" (shifted 46))
 (define-alias "{" (shifted 47)) (define-alias "}" (shifted 48))
-(define-alias "|" (shifted 49)) (define-alias "~" (shifted 53))
-(define-alias "?" (shifted 56))
+(define-alias "~" (shifted 53))
 
-(define mini-layer (layout-parser atreus42-template atreus42-slot-map alias->binding))
-(define timeout 200)
-(define (hr key mod color)
-  (list 'TAP-HOLD color (list 'KEY key) (list 'MOD mod) timeout))
-(define (custom-alias alias)
-  (cond ((string=? alias "A") (hr 'A 'SUPER 1))
-        ((string=? alias "S") (hr 'S 'ALT 1))
-        ((string=? alias "D") (hr 'D 'CTRL 1))
-        ((string=? alias "F") (hr 'F 'SHIFT 1))
-        ((string=? alias "J") (hr 'J 'SHIFT 2))
-        ((string=? alias "K") (hr 'K 'CTRL 2))
-        ((string=? alias "L") (hr 'L 'ALT 2))
-        ((string=? alias ";") (hr 'SEMICOLON 'SUPER 2))
-        ((string=? alias "⌫N") (list 'TAP-HOLD 3 (list 'KEY 'BACKSPACE) (list 'MOMENT 'sym-right) timeout))
-        ((string=? alias "⎋") (list 'TAP-HOLD 3 (list 'KEY 'ESCAPE) (list 'MOMENT 'nav) timeout))
-        ((string=? alias "↵") (list 'TAP-HOLD 3 (list 'KEY 'ENTER) (list 'MOD 'SHIFT) timeout))
-        ((string=? alias "⎵") (list 'TAP-HOLD 3 (list 'KEY 'SPACE) (list 'MOMENT 'sym-left) timeout))
-        ((string=? alias "ⒹR") (list 'TAP-HOLD 3 (list 'TAP-HOLD-DISABLE) '(NONE) timeout))
-        ((string=? alias "ⒹL") (list 'TAP-HOLD 3 (list 'TAP-HOLD-DISABLE) '(NONE) timeout))
-        (else (alias->binding alias))))
-(define base-layer (layout-parser atreus42-template atreus42-slot-map custom-alias))
+(define-alias "MOR" '(MOMENT raise))
+(define-alias "TGL" '(TOGGLE lower))
+(define-alias "INS" '(KEY INSERT))
+(define-alias "V+" '(KEY VOL_UP))
+(define-alias "V-" '(KEY VOL_DOWN))
+
+(define layer (layout-parser atreus42-template atreus42-slot-map alias->binding))
 
 (keyboard
   (keymap-c "keyboard.c")
   (config-h "keyboard.h")
   (include "actions.h")
-  ;; Normal keys carry their hand color.  Home-row TAP-HOLDs retain their
-  ;; same-hand tap/opposite-hand hold behavior; either hand resolves a thumb
-  ;; layer key to HOLD before that normal key is looked up.
-  (key-colors (1 0 4) (2 6 10))
-  (tap-hold-interruptions
-    (tap 1 1) (hold 1 2)
-    (hold 2 1) (tap 2 2)
-    (hold 3 1) (hold 3 2))
 
-  (base-layer base "
+  ;; Center keys are the bottom-row Ctrl (left) and Alt (right).
+  (layer base "
 ┌───┬───┬───┬───┬───┐            ┌───┬───┬───┬───┬───┐
-│ Q │ W │ E │ R │ T │            │ Y │ U │ I │ O │ P │
+│ Q │ W │ F │ P │ B │            │ J │ L │ U │ Y │ ; │
 ├───┼───┼───┼───┼───┤            ├───┼───┼───┼───┼───┤
-│ A │ S │ D │ F │ G │            │ H │ J │ K │ L │ ; │
+│ A │ R │ S │ T │ G │            │ M │ N │ E │ I │ O │
 ├───┼───┼───┼───┼───┤ ┌───┐┌───┐ ├───┼───┼───┼───┼───┤
-│ Z │ X │ C │ V │ B │ │ ⎋ ││ ↵ │ │ N │ M │ , │   │ / │
+│ Z │ X │ C │ D │ V │ │ ⌃ ││ ⌥ │ │ K │ H │ , │ . │ / │
 ├───┼───┼───┼───┼───┤ └───┘└───┘ ├───┼───┼───┼───┼───┤
-│   │   │   │ⒹL │⌫N │            │ ⎵ │ⒹR │   │   │   │
+│ ⎋ │ ⇥ │ ⌘ │ ⇧ │ ⌫ │            │ ⎵ │MOR│ - │ ' │ ↵ │
 └───┴───┴───┴───┴───┘            └───┴───┴───┴───┴───┘")
 
-  ;; Hold Space for the left-hand number/symbol layer.
-  (mini-layer sym-left "
+  (layer raise "
 ┌───┬───┬───┬───┬───┐            ┌───┬───┬───┬───┬───┐
-│ 1 │ 2 │ 3 │ 4 │ 5 │            │ 6 │ 7 │ 8 │ 9 │ 0 │
+│ ! │ @ │ ↑ │ { │ } │            │ % │ 7 │ 8 │ 9 │ * │
 ├───┼───┼───┼───┼───┤            ├───┼───┼───┼───┼───┤
-│ ` │   │BSL│ ⇥ │ [ │            │   │ ⇧ │ ⌃ │ ⌥ │ ⌘ │
+│ # │ ← │ ↓ │ → │ $ │            │ ^ │ 4 │ 5 │ 6 │ + │
 ├───┼───┼───┼───┼───┤ ┌───┐┌───┐ ├───┼───┼───┼───┼───┤
-│   │   │   │   │ ] │ │   ││   │ │   │   │   │   │   │
+│ [ │ ] │ ( │ ) │ & │ │ ⌃ ││ ⌥ │ │ ` │ 1 │ 2 │ 3 │BSL│
 ├───┼───┼───┼───┼───┤ └───┘└───┘ ├───┼───┼───┼───┼───┤
-│   │   │   │   │   │            │   │   │   │   │   │
+│TGL│ ~ │ ⌘ │ ⇧ │ ⌫ │            │ ⎵ │   │ . │ 0 │ = │
 └───┴───┴───┴───┴───┘            └───┴───┴───┴───┴───┘")
 
-  ;; Hold Backspace for the right-hand number/symbol layer.
-  (mini-layer sym-right "
+  (layer lower "
 ┌───┬───┬───┬───┬───┐            ┌───┬───┬───┬───┬───┐
-│ 1 │ 2 │ 3 │ 4 │ 5 │            │ 6 │ 7 │ 8 │ 9 │ 0 │
+│INS│ ⇱ │ ↑ │ ⇲ │ ⇞ │            │ ↑ │F7 │F8 │F9 │F10│
 ├───┼───┼───┼───┼───┤            ├───┼───┼───┼───┼───┤
-│ ⌘ │ ⌥ │ ⌃ │ ⇧ │   │            │ ] │ = │ - │   │ ' │
+│ ⌦ │ ← │ ↓ │ → │ ⇟ │            │ ↓ │F4 │F5 │F6 │F11│
 ├───┼───┼───┼───┼───┤ ┌───┐┌───┐ ├───┼───┼───┼───┼───┤
-│   │   │   │   │   │ │   ││   │ │ [ │   │   │   │   │
+│   │V+ │   │   │   │ │ ⌃ ││ ⌥ │ │   │F1 │F2 │F3 │F12│
 ├───┼───┼───┼───┼───┤ └───┘└───┘ ├───┼───┼───┼───┼───┤
-│   │   │   │   │   │            │   │   │   │   │   │
-└───┴───┴───┴───┴───┘            └───┴───┴───┴───┴───┘")
-
-  ;; Hold Escape for navigation: arrows on H/J/K/L, page up/down on the right
-  ;; edge, and left-home modifiers on A/S/D/F.
-  (mini-layer nav "
-┌───┬───┬───┬───┬───┐            ┌───┬───┬───┬───┬───┐
-│   │   │   │   │   │            │   │   │   │   │ ⇞ │
-├───┼───┼───┼───┼───┤            ├───┼───┼───┼───┼───┤
-│ ⌘ │ ⌥ │ ⌃ │ ⇧ │   │            │ ← │ ↓ │ ↑ │ → │ ⇟ │
-├───┼───┼───┼───┼───┤ ┌───┐┌───┐ ├───┼───┼───┼───┼───┤
-│F1 │F2 │F3 │F4 │F5 │ │   ││   │ │F6 │F7 │F8 │F9 │F10│
-├───┼───┼───┼───┼───┤ └───┘└───┘ ├───┼───┼───┼───┼───┤
-│   │   │   │   │   │            │   │   │   │   │   │
+│   │V- │ ⌘ │ ⇧ │ ⌫ │            │ ⎵ │TGL│   │   │   │
 └───┴───┴───┴───┴───┘            └───┴───┴───┴───┴───┘"))
