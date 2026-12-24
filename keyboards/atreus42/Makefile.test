@@ -1,0 +1,105 @@
+MKFILE=Makefile.test
+include ../../common.mk
+include ../../testing.mk
+
+CFLAGS+=		-I.
+CFLAGS+=		-I${COREDIR}
+CFLAGS+=		-I../avr/mock/include
+CFLAGS.ffi+=		-I${COREDIR}
+CFLAGS.ffi+=		-I../avr/mock/include
+KBD_KEYMAP?=		default
+
+SRCS.test=		$(wildcard *_test.c)
+SRCS.test!=		find . -maxdepth 1 -name '*_test.c' -exec basename {} \;
+BINS.test=		${SRCS.test:S/.c//}
+BINS.test=		${SRCS.test:.c=}
+
+SCMS.test=		$(wildcard *_test.scm)
+SCMS.test!=		ls *_test.scm
+LIBS.test=		${SCMS.test:S/_test.scm/_ffi.${SOEXT}/}
+LIBS.test=		${SCMS.test:_test.scm=_ffi.${SOEXT}}
+LOGS.test=		${SCMS.test:S/.scm/.log/}
+LOGS.test=		${SCMS.test:.scm=.log}
+
+DEPS.default_taphold=	keyboard.o
+DEPS.default_taphold+=	${COREDIR}/rbuf.o ${COREDIR}/edge.o
+DEPS.default_taphold+=	${COREDIR}/binder.o ${COREDIR}/now.o ${COREDIR}/error.o
+DEPS.actions_ffi=	actions.o actions_test_storage.o
+DEPS.actions_ffi+=	usb_mock.o info_mock.o
+DEPS.actions_ffi+=	${COREDIR}/rbuf.o ${COREDIR}/error.o
+HDRS.actions_ffi=	../avr/mock/include/usb.h
+HDRS.actions_ffi+=	${COREDIR}/intent.h
+HDRS.actions_ffi+=	${COREDIR}/keycodes.h
+HDRS.actions_ffi+=	usb_mock.h
+MFLAGS.actions_ffi+=	--include-static
+
+usb_mock.c: ../avr/mock/include/usb.h
+	@printf '     MOCK\t$@... '
+	$Q${MOCKOTO} --mode c ../avr/mock/include/usb.h -- \
+		${CFLAGS.ffi} -resource-dir "$$(${CLANG} -print-resource-dir)" > "$@"
+	@printf 'done\n'
+
+usb_mock.h: ../avr/mock/include/usb.h
+	@printf '     MOCK\t$@... '
+	$Q${MOCKOTO} --mode h ../avr/mock/include/usb.h -- \
+		${CFLAGS.ffi} -resource-dir "$$(${CLANG} -print-resource-dir)" > "$@"
+	@printf 'done\n'
+
+usb_mock.o: usb_mock.c
+info_mock.o: info_mock.c
+
+release_outputs_test.o: release_outputs_test.c
+	${CC} ${CFLAGS.objs} ${CFLAGS.ffi} ${CFLAGS} -c -o $@ $<
+
+release_outputs_test: release_outputs_test.o actions.o ${COREDIR}/rbuf.o ${COREDIR}/error.o
+	${CC} ${LDFLAGS} -o $@ release_outputs_test.o actions.o ${COREDIR}/rbuf.o ${COREDIR}/error.o
+
+# Relink native bindings before using cached Scheme test results.
+actions_ffi.${SOEXT}: ${DEPS.actions_ffi}
+
+all: test
+
+keyboard.o: keyboard.c
+default_taphold_test.o: keyboard.h
+default_taphold_test: default_taphold_test.o ${DEPS.default_taphold}
+
+test: keyboard.h ${BINS.test}
+	$Qset -e; for t in ${BINS.test}; do \
+		printf "[TEST] %s... " $$t; \
+		./$$t; \
+	done
+	$Qset -e; set -- ${SCMS.test}; \
+	if ${MOCKOTO_READY} "${MOCKOTO}" "${CLANG}"; \
+	then \
+		${MAKE} -f ${MKFILE} ${LIBS.test} ${LOGS.test}; \
+	else \
+		for t do \
+			printf "[SKIP] %s (missing mockoto/clang)\n" "$$t"; \
+		done; \
+	fi
+
+clean:
+	@rm -rf *.o *.dylib *.so ${BINS.test} *_ffi.c *_mock.c *_mock.h *.log
+	@rm -rf *.gcno *.gcda *.gcov *.d
+	@printf 'done'
+
+keyboard.h: ${KBDX}
+keyboard.h keyboard.c: ${KBD_KEYMAP}.kbd aliases.scm layout.scm
+	@printf '     KBDX\t$@...'
+	@${MAKE} -sf Makefile.firmware KBD_KEYMAP="${KBD_KEYMAP}" $@
+	@printf 'done\n'
+
+actions_test.log: actions_ffi.${SOEXT}
+
+.SUFFIXES: _test.log
+_test.scm_test.log:
+	@printf "     TEST\t%s... " "$<"
+	@if ${SCHEME} "$<" "$*_ffi.${SOEXT}" > "$@.tmp"; then \
+		mv "$@.tmp" "$@"; \
+	else \
+		status=$$?; \
+		cat "$@.tmp"; \
+		rm -f "$@.tmp" "$@"; \
+		exit $$status; \
+	fi
+	@printf 'done\n'

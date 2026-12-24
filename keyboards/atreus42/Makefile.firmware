@@ -1,0 +1,64 @@
+include ../../common.mk
+include ../../testing.mk
+
+CFLAGS= 	-Wall -Werror -Os
+CFLAGS+=	-mmcu=atmega32u4
+CFLAGS+=	--param=min-pagesize=0
+CFLAGS+=	-DF_CPU=16000000UL
+CFLAGS+=	-DLOG_LEVEL=DEBUG
+CFLAGS+=	-MMD -MP
+CFLAGS+=	-I.
+CFLAGS+=	-I../../core
+CFLAGS+=	-I../../deps/pjrc
+AVR_SIZE=	avr-size
+KBD_KEYMAP?=	default
+KBD_INPUT=	${KBD_KEYMAP}.kbd
+KBDX=		../../kbdx
+
+SRCS=		main.c
+SRCS+=		actions.c
+SRCS+=		clock.c
+SRCS+=		stats.c
+SRCS+=		both_hands.c
+SRCS+=		keyboard.c
+SRCS+=		../../core/edge.c
+SRCS+=		../../core/rbuf.c
+SRCS+=		../../core/debouncer.c
+SRCS+=		../../core/keycodes.c
+SRCS+=		../../core/matrix.c
+SRCS+=		../../core/binder.c
+SRCS+=		../../core/error.c
+SRCS+=		../../deps/pjrc/usb.c
+
+all: build
+
+build: firmware.hex
+
+${KBDX}:
+	@${MAKE} -C ../../tools
+
+keyboard.c keyboard.h: ${KBD_INPUT} layout.scm aliases.scm ${KBDX}
+	${KBDX} ${KBD_INPUT} --generate
+
+../../core/version.h:
+	@${MAKE} -C ../../core version.h
+
+main.elf: ${SRCS} keyboard.h ../../core/version.h
+	avr-gcc ${CFLAGS} ${LDFLAGS} -o main.elf ${SRCS}
+
+firmware.hex: main.elf
+	avr-objcopy -O ihex main.elf firmware.hex
+
+size: main.elf
+	@${AVR_SIZE} -A main.elf
+
+# Pro Micro (Caterina bootloader): double-tap RST to GND, then pass the port
+# that appears: make flash PORT=/dev/cu.usbmodemXXXX
+flash: firmware.hex
+	@test -n "${PORT}" || { echo "usage: make flash PORT=/dev/cu.usbmodemXXXX"; exit 1; }
+	avrdude -p atmega32u4 -c avr109 -P "${PORT}" -U flash:w:firmware.hex:i
+
+clean:
+	rm -rf *.hex *.elf *.o keyboard.c keyboard.h
+
+.PHONY: all build size flash clean
